@@ -10,7 +10,7 @@ http://www.8bit-homecomputermuseum.at/computer/kosmos_computer_praxis_cp1.html.
 random numbers with ZUF, 2x16 LCD on port 5 with a debug display since 6.30) runs in the CP1, currently 6.41
 (since 2026-11-23). The Pi tools in this root directory belong to 6.x.
 Overview with block layout (German): [docs/firmware6-de.md](docs/firmware6-de.md), every routine with its address:
-[docs/firmware6-routinen-de.md](docs/firmware6-routinen-de.md), quick reference 6.22 (German, 3 pages A4):
+[docs/firmware6-routinen-de.md](docs/firmware6-routinen-de.md), quick reference 6.41 (German, 4 pages A4, page 4: LCD):
 [cp1-schnelluebersicht-6.pdf](cp1-schnelluebersicht-6.pdf), sources: [firmware/v6/](firmware/v6/).
 
 **Firmware 5.07** (AT28C64B, 256 flash banks) is described in the sections below; its quick reference is

@@ -1,8 +1,8 @@
-# Inhalt des Cheat Sheets für Firmware 6.30 (28C256) (wird von satz.py ausgeführt). Anzeigen im Raster "X YY ZZZ" wie am Gerät (8 88 888).
+# Inhalt des Cheat Sheets für Firmware 6.41 (28C256) (wird von satz.py ausgeführt). Anzeigen im Raster "X YY ZZZ" wie am Gerät (8 88 888).
 
 def seite1(s):
-    s.titel('Kosmos CP1 · Schnellübersicht', 'Firmware 6.30 · Stand 23.11.2026')
-    s.absatz('Firmware 6.30 auf dem AT28C256 im EA-Adapter (beim Einschalten 1 s `  6.30 `). Neu oder geändert: ★')
+    s.titel('Kosmos CP1 · Schnellübersicht', 'Firmware 6.41 · Stand 09.12.2026')
+    s.absatz('Firmware 6.41 auf dem AT28C256 im EA-Adapter (beim Einschalten 1 s `  6.41 `). Neu oder geändert: ★')
     s.balken('Funktionstasten')
     s.tabelle([17, 0], [
         ['**RUN**', 'Programmlauf starten (★ beim Loslassen). ★ **1 s halten:** Autoboot-Projekt wählen (`bot __`, Seite 2).'],
@@ -78,7 +78,7 @@ def seite2(s):
     s.balken('★ RUN 1 s: Autoboot · ★ Reset')
     s.tabelle([50, 0], [
         ['`bot __`, `09` RUN', 'beim Einschalten Projekt 09 laden und starten (`bot rdY`). **00** schaltet ab.'],
-        ['Einschalten', '`  6.30 `, dann `bot 09` für 2 s: **jede Taste bricht ab**, sonst wird geladen und gestartet.'],
+        ['Einschalten', '`  6.41 `, dann `bot 09` für 2 s: **jede Taste bricht ab**, sonst wird geladen und gestartet.'],
         ['**CLR halten + STP**', 'Reset wie Aus- und Einschalten: Speicher, Stapel, OVF weg; dann Version und Autoboot. Auch im Programmlauf.'],
     ])
     s.balken('★ SEG: eigene Zeichen auf der Anzeige')
@@ -208,8 +208,8 @@ def seite4(s):
     s.tabelle([50, 0], [
         ['Zeile 1  `042 ADD 017`', 'nächster Befehl: Adresse, Kürzel, Argument (`ADD#017` = fester Wert).'],
         ['Zeile 2  `A00.123 S03 V1`', 'Akku (Befehlsteil.Wert), Tiefe des JSR/PSH-Stapels, Ergebnis des letzten Vergleichs (1 = ja).'],
-        ['STEP', 'ein Befehl, danach steht der neue Stand auf dem LCD.'],
-        ['RUN', 'Programm läuft, das LCD zeigt etwa 6-mal je Sekunde den Stand (Programm etwa 1,7-mal langsamer).'],
+        ['STEP', 'ein Befehl, danach steht der neue Stand auf dem LCD (die 7-Segment-Anzeige zeigt keinen PC).'],
+        ['RUN', 'Programm läuft, das LCD zeigt nach jedem Befehl den Stand (seit 6.40; etwa 15 Befehle je Sekunde).'],
         ['STP', 'hält an, das LCD zeigt den Stand an dieser Stelle.'],
         ['STEP 1 s halten', 'Debug aus, LCD gelöscht, Programme laufen wieder in voller Geschwindigkeit. Beim Einschalten ist Debug aus.'],
     ])

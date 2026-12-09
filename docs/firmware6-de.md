@@ -3,7 +3,7 @@
 Stand 2026-12-09, Firmware **6.41**. **Seit 2026-11-23 im CP1** auf dem AT28C256 (gebrannt auf den früheren 6.30-Chip). Rückfall: 6.40 auf dem zweiten 28C256, 5.08 auf dem alten AT28C64B (nur mit dem alten Flash-Format). Davor: 6.21/6.22 seit 2026-11-18.
 
 - Routinenliste mit Adressen: [`firmware6-routinen-de.md`](firmware6-routinen-de.md) (erzeugt)
-- Bedienung zum Ausdrucken: [`cp1-schnelluebersicht-6.pdf`](../cp1-schnelluebersicht-6.pdf), drei Seiten
+- Bedienung zum Ausdrucken: [`cp1-schnelluebersicht-6.pdf`](../cp1-schnelluebersicht-6.pdf), vier Seiten (Seite 4: LCD)
 - Vorgeschichte bis 5.07: [`firmware-de.md`](firmware-de.md), Protokolle NIE/FNI: [`INTERNALS.md`](../INTERNALS.md)
 
 ## Versionen
