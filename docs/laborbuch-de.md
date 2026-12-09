@@ -201,6 +201,20 @@ den Charakter des Geräts zu verlieren.
   mit Wiederholung. Normal, Michael ist es recht so.
 - Schnellübersicht 6.41 neu gesetzt (vier Seiten, Seite 4 LCD).
 
+## 2026-12-09 nachmittags – 5.08 im CP1, Flash neu aufgesetzt
+
+- Michael hat versehentlich den alten AT28C64B mit 5.08 eingesteckt. Danach, wieder mit 6.41: CAL meldet F-011, der Pi
+  findet kein Verzeichnis mehr („CP1V“ in Bank 0 fehlt). Was genau 5.08 geschrieben hat, ist offen: Beim Einschalten liest
+  sie nur (`f_boot` hält das „P“ aus „CP1V“ für Autoboot-Bank 80). Geschrieben wird erst bei CAS, FWR oder Aufträgen vom Pi.
+- Bänke 0–22 roh gesichert (Schleife dann abgebrochen, Michael: die Projekte liegen als `.cp1` vor), Bänke 0–40 geleert
+  (15 s), 01–06 aus den Projektdateien vom 16.11. eingespielt, 07 Würfelminen aus `minenflug-bonus.koa` neu gebaut.
+  Zurückgelesen und verglichen: alle Zellen, Labels, Bilder, Kurzanzeigen, Start gleich. Verloren: Asteroiden-Rekorde nach
+  dem 16.11. und alles, was nach dem 18.11. nur im Flash gespeichert war.
+- Eine der alten Projektdateien brachte Autoboot 4 mit. Zurückgestellt auf aus (Stand seit 18.11.).
+- Fehler von mir: `pkill -f` mit einem Muster aus dem eigenen Befehl hat wieder meine eigene Shell beendet (Lehre vom
+  15.11.). Geschadet hat es nicht, außer meiner Shell lief nichts mehr.
+- Michaels Idee: eine 5.10 für den alten Chip, die das Flash abschaltet, sobald sie „CP1V“ in Bank 0 findet.
+
 ## Chips und Stände
 
 | Firmware | SHA-256 (Anfang) | Wo |
@@ -213,7 +227,7 @@ den Charakter des Geräts zu verlieren.
 | 6.20 | 9bd7de80 | Simulator |
 | 6.10 | 1c65d5c9 | Simulator |
 | 6.00 | f0c70050 | Simulator |
-| 5.08 | – | alter AT28C64B (altes Flash-Format) |
+| 5.08 | b1f682ad | alter AT28C64B, **nicht mit 6.x-Flash** (zerstört das Verzeichnis, 2026-12-09) |
 | 5.07 | bd35a143 | – |
 | 5.06 | 7bc4d312 | Rückfall |
 | 5.05 | 3e404bb0 | – |

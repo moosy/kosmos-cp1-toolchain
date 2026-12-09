@@ -1,6 +1,8 @@
 # Kosmos CP1 – Firmware 6.x (AT28C256)
 
-Stand 2026-12-09, Firmware **6.41**. **Seit 2026-11-23 im CP1** auf dem AT28C256 (gebrannt auf den früheren 6.30-Chip). Rückfall: 6.40 auf dem zweiten 28C256, 5.08 auf dem alten AT28C64B (nur mit dem alten Flash-Format). Davor: 6.21/6.22 seit 2026-11-18.
+Stand 2026-12-09, Firmware **6.41**. **Seit 2026-11-23 im CP1** auf dem AT28C256 (gebrannt auf den früheren 6.30-Chip). Rückfall: 6.40 auf dem zweiten 28C256. Davor: 6.21/6.22 seit 2026-11-18.
+
+> **Achtung:** 5.08 auf dem alten AT28C64B passt nur zum alten Flash-Format. Am 2026-12-09 war sie versehentlich im CP1 und hat das 6.x-Verzeichnis in Bank 0 zerstört. Nicht mehr mit dem 6.x-Flash einsetzen.
 
 - Routinenliste mit Adressen: [`firmware6-routinen-de.md`](firmware6-routinen-de.md) (erzeugt)
 - Bedienung zum Ausdrucken: [`cp1-schnelluebersicht-6.pdf`](../cp1-schnelluebersicht-6.pdf), vier Seiten (Seite 4: LCD)
