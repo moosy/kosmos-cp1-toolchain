@@ -175,12 +175,41 @@ den Charakter des Geräts zu verlieren.
 - 6.22 gebrannt (zweiter 28C256), im CP1. 16 Altlast-Bänke geleert, alle sechs Projekte danach Zelle für Zelle gleich mit
   den Dateien.
 
+## 2026-11-23 – LCD 2×16 an Port 5: 6.30, 6.40, 6.41
+
+- **6.30:** LCD 2×16 (HD44780 hinter PCF8574) über I²C an Port 5 (Klemme 1 SCL, Klemme 2 SDA), Code in Block 1100.
+  Befehle 50–54 LCI LCP LCZ LCA LCT. Debug-Anzeige: STEP 1 s halten, dann zeigt das LCD nach jedem Schritt den nächsten
+  Befehl, den Akku, die Stapeltiefe und den letzten Vergleich. Am Gerät lief das LCD erst nach Michaels Prüfung der Verbindung.
+- **6.40:** LCD-Meldungen beim Einschalten („Kosmos CP1“ / „Version“), bei CAL (blättern, laden) und CAS (sichern).
+  Debug: nach STEP kein PC mehr auf der 7-Segment-Anzeige, im Lauf nach jedem Befehl angezeigt.
+- **6.41, Fehler in 6.40:** Mit Debug hielt die TSE-Würfelschleife nicht an. Der Timer-Interrupt hält eine neue Taste nur
+  ~15 ms bereit, eine Debug-Ausgabe dauert ~90 ms. Jetzt merkt sich die Firmware bei jedem LCD-Byte eine gedrückte Ziffer
+  in 0x44, wie VZG beim Warten.
+- Gebrannt: 6.30 auf den früheren 6.21-Chip, 6.40 auf den früheren 6.22-Chip, dann 6.41 auf den 6.30-Chip.
+  6.41 im CP1, 6.40 Rückfall.
+
+## 2026-12-09 – Pi-Software 6.41 ausgerollt, Namen im Editor
+
+- Am 23.11. blieben die lange Testreihe, die Pi-Software, die Doku und die Commits offen. Nachgeholt: Gesamtlauf mit 23
+  Reihen grün. Fünf Fehler waren nur veraltete Erwartungen in den Tests (Version 6.30, Interrupts in Block 1100, kein PC
+  nach STEP, Debug-Schleife zu lang fürs 60-s-Fenster). Die Firmware blieb unverändert.
+- Michaels Beobachtung: Lädt man ein Overlay-Paket in den Editor, bleibt das Namen-Feld leer. Nach dem Assemblieren
+  standen dort nur die Namen des Kerns. Jetzt ist das Feld gegliedert: `// kern`, dann je Teil `// teil k name`. Beim
+  Assemblieren gilt aus dem Feld nur der Kern-Abschnitt, die Namen der Teile kommen aus ihren Marken. So kann kein Name in
+  einen anderen Teil rutschen. Gegenprobe: Mit der alten Lesefunktion fallen die neuen Prüfungen in `test_editor` durch.
+- Ladezeit „In Editor“ bei Würfelminen (6 Bänke): je Bank ~6 s plus Verzeichnis. Dazu kamen gelegentliche FNI-CRC-Fehler
+  mit Wiederholung. Normal, Michael ist es recht so.
+- Schnellübersicht 6.41 neu gesetzt (vier Seiten, Seite 4 LCD).
+
 ## Chips und Stände
 
 | Firmware | SHA-256 (Anfang) | Wo |
 |---|---|---|
-| 6.22 | 3c306906 | im CP1 (seit 2026-11-18) |
-| 6.21 | e595c1d5 | zweiter 28C256, Rückfall |
+| 6.41 | 14c556c2 | im CP1 (seit 2026-11-23) |
+| 6.40 | 2247c28b | zweiter 28C256, Rückfall |
+| 6.30 | d636df43 | – |
+| 6.22 | 3c306906 | – |
+| 6.21 | e595c1d5 | – |
 | 6.20 | 9bd7de80 | Simulator |
 | 6.10 | 1c65d5c9 | Simulator |
 | 6.00 | f0c70050 | Simulator |
@@ -200,4 +229,4 @@ den Charakter des Geräts zu verlieren.
 - Pi-Pins immer als Pin und BCM nennen.
 
 ---
-*Geschrieben von Claude (KI), 2026-11-15, fortgeschrieben 2026-11-18.*
+*Geschrieben von Claude (KI), 2026-11-15, fortgeschrieben 2026-11-18 und 2026-12-09.*
