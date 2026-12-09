@@ -1,19 +1,19 @@
-# Inhalt des Cheat Sheets für Firmware 6.22 (28C256) (wird von satz.py ausgeführt). Anzeigen im Raster "X YY ZZZ" wie am Gerät (8 88 888).
+# Inhalt des Cheat Sheets für Firmware 6.30 (28C256) (wird von satz.py ausgeführt). Anzeigen im Raster "X YY ZZZ" wie am Gerät (8 88 888).
 
 def seite1(s):
-    s.titel('Kosmos CP1 · Schnellübersicht', 'Firmware 6.22 · Stand 18.11.2026')
-    s.absatz('Firmware 6.22 auf dem AT28C256 im EA-Adapter (beim Einschalten 1 s `  6.22 `). Neu oder geändert: ★')
+    s.titel('Kosmos CP1 · Schnellübersicht', 'Firmware 6.30 · Stand 23.11.2026')
+    s.absatz('Firmware 6.30 auf dem AT28C256 im EA-Adapter (beim Einschalten 1 s `  6.30 `). Neu oder geändert: ★')
     s.balken('Funktionstasten')
     s.tabelle([17, 0], [
         ['**RUN**', 'Programmlauf starten (★ beim Loslassen). ★ **1 s halten:** Autoboot-Projekt wählen (`bot __`, Seite 2).'],
         ['**STP**', 'Programmlauf stoppen, Inhalt von Zelle 000 wird angezeigt. ★ **CLR halten + STP:** Reset.'],
-        ['**STEP**', 'Einzelschritt: ein Befehl wird ausgeführt.'],
+        ['**STEP**', 'Einzelschritt: ein Befehl. ★ **1 s halten:** Debug-Anzeige auf dem LCD an/aus (S. 4).'],
         ['**ACC · CLR**', 'Akku-Inhalt anzeigen · Anzeige löschen.'],
         ['**PC**', 'Programmzähler anzeigen; drei Ziffern + PC stellt ihn ein.'],
         ['**OUT**', 'Drei Ziffern + OUT: Zelle anwählen und anzeigen; weiteres OUT zeigt die nächste.'],
-        ['**INP**', 'Fünf Ziffern + INP: Zelleninhalt eingeben. ★ Befehle bis 49 erlaubt (Original: bis 24).'],
+        ['**INP**', 'Fünf Ziffern + INP: Zelleninhalt eingeben. ★ Befehle bis 54 erlaubt (Original: bis 24).'],
         ['**9 OUT**', 'Stand des Ein-/Ausgabezeigers anzeigen (`C   nnn`).'],
-        ['★ **CAS/CAL**', 'Speicher in ein Projekt im Flash sichern · Projekte durchblättern und laden (Seite 2). Ersetzt die Kassette.'],
+        ['★ **CAS**', '**CAS** Speicher ins Projekt im Flash sichern · **CAL** Projekte blättern, laden (S. 2). Statt Kassette.'],
     ])
     s.balken('Befehlsliste')
     s.tabelle([13, 22, 0], [
@@ -52,6 +52,7 @@ def seite1(s):
         ['★ ZUF', '49.xxx', 'Zufallszahl 0 … xxx−1 in den Akku (**ZUF 000**: 0–255). Zustand in der letzten Zelle (255 bzw. 127).'],
         ['★ #', '40–46.xxx', '**ADD # SUB # VGL # VGR # VKL # UND # ODR #**: fester Wert xxx statt Zelle, z. B. **ADD #1**.'],
         ['★ SEF', '47.xxx', 'Wie SEG, aber aus den Bildern der eigenen Bank (Flash, S. 3). **SEF 255** löscht.'],
+        ['★ LCD', '50–54.xxx', '**LCI LCP LCZ LCA LCT**: LCD 2×16 an Port 5 (S. 4).'],
     ])
     s.y += 3
     s.absatz('* nur mit Speichererweiterung.  Akku/Zellen müssen Daten sein (00.xxx), sonst F 005.  JSR/PSH: ein Stapel, 22 Ebenen, „xxx PC“ leert ihn.', FARBE['grau'])
@@ -77,7 +78,7 @@ def seite2(s):
     s.balken('★ RUN 1 s: Autoboot · ★ Reset')
     s.tabelle([50, 0], [
         ['`bot __`, `09` RUN', 'beim Einschalten Projekt 09 laden und starten (`bot rdY`). **00** schaltet ab.'],
-        ['Einschalten', '`  6.22 `, dann `bot 09` für 2 s: **jede Taste bricht ab**, sonst wird geladen und gestartet.'],
+        ['Einschalten', '`  6.30 `, dann `bot 09` für 2 s: **jede Taste bricht ab**, sonst wird geladen und gestartet.'],
         ['**CLR halten + STP**', 'Reset wie Aus- und Einschalten: Speicher, Stapel, OVF weg; dann Version und Autoboot. Auch im Programmlauf.'],
     ])
     s.balken('★ SEG: eigene Zeichen auf der Anzeige')
@@ -111,9 +112,9 @@ def seite2(s):
     s.balken('Fehleranzeigen')
     s.tabelle([17, 0], [
         ['`F   001`', 'Zu wenig oder zu viele Ziffern (INP braucht 3 oder 5, PC und OUT keine oder 3; Ausnahme 9 OUT).'],
-        ['`F   002`', 'Programm trifft auf ein Datum (00.xxx) oder einen unbekannten Befehl (★ 50–99, Original: 25–99).'],
+        ['`F   002`', 'Programm trifft auf ein Datum (00.xxx) oder einen unbekannten Befehl (★ 55–99, Original: 25–99).'],
         ['`F   003`', 'Ungültige Adresse im Programmlauf: PC über 127 bzw. 255, oder Zelle, die es nicht gibt. ★ Flash: Bank k außerhalb des Projekts, Bereich über 255, kein Projekt, JOV aus leerer Bank. Projekt 00.'],
-        ['`F   004`', 'Ungültig eingetippt: Adresse über 255, OUT über das Speicherende hinaus, ★ Befehl über 47 (Original: über 24).'],
+        ['`F   004`', 'Ungültig eingetippt: Adresse über 255, OUT über das Speicherende hinaus, ★ Befehl über 54 (Original: über 24).'],
         ['`F   005`', 'Akku oder Zelle enthält einen Befehl statt eines Datums (ADD, SUB, VGL, UND, ★ ODR, ★ SEG, ★ AS1–3, ★ PSH, Ports …).'],
         ['`F   006`', 'Ergebnis von ADD über 255 oder von SUB unter 0. ★ Abschaltbar mit OVF 000.'],
         ['`F   007`', 'Fehlerhafte Werte von der Kassette (nur Original-Firmware).'],
@@ -176,4 +177,45 @@ def seite3(s):
              'Jede Bank liegt doppelt im Wechsel: ein Stromausfall beim Schreiben verliert nie die alte Fassung.', FARBE['grau'])
 
 
-SEITEN = [seite1, seite2, seite3]
+def seite4(s):
+    s.titel('Kosmos CP1 · LCD 2×16 an Port 5', 'ab Firmware 6.30 · HD44780 mit I²C-Platine (PCF8574)')
+    s.balken('★ Anschluss')
+    s.tabelle([50, 0], [
+        ['Port 5, Klemme 1', '**SCL**'],
+        ['Port 5, Klemme 2', '**SDA**, am besten mit ca. 330 Ω in Reihe'],
+        ['+5 V · GND', '**VCC** · **GND** der I²C-Platine. Klemmen 3–6 von Port 5 bleiben frei für Programme.'],
+        ['Adresse', 'PCF8574T mit offenen Brücken A0–A2: **$27** (039). PCF8574AT: $3F (063).'],
+        ['Kontrast', 'blaues Poti auf der I²C-Platine; nur schwarze Kästchen oder leer: dort drehen. Licht: Jumper „LED“.'],
+    ])
+    s.balken('★ Befehle')
+    s.tabelle([13, 22, 0], [
+        ['LCI', '50.000', 'LCD einrichten und löschen, Licht an. **LCI 063** u. Ä.: andere Adresse (032–039, 056–063), sonst F 005.'],
+        ['LCP', '51.xxx', 'Schreibstelle: **000–015** Zeile 1, **016–031** Zeile 2. **253** Licht an, **254** Licht aus, **255** löschen.'],
+        ['LCZ', '52.00x', 'Akku als Zahl: **000** `  7` (ohne Nullen) · **001** `-012` (mit Vorzeichen wie ANZ 001) · **002** `007`.'],
+        ['LCA', '53.xxx', 'ein Zeichen: **LCA 065** = A, **LCA 000** = Zeichen aus dem Akku (ASCII).'],
+        ['LCT', '54.xxx', 'Text aus der eigenen Bank (wie SEF), bis zu 16 Zeichen. **LCT 254**: Stelle aus dem Akku (Lauftext).'],
+    ])
+    s.y += 2
+    s.absatz('Webseite, Feld **Bilder**: `gruss="Hallo Welt"` (in Anführungszeichen = LCD-Text), im Programm **LCT gruss**. '
+             'Ein Zeichen braucht etwa 3 ms (LCA), eine Zeile per LCT etwa 30 ms.', FARBE['grau'])
+    s.balken('★ Beispiel')
+    s.tabelle([62, 0], [
+        ['`LCI 000` · `LCT gruss`', 'einrichten, „Hallo Welt“ in Zeile 1'],
+        ['`LCP 016` · `ZUF 006` · `ADD #1` · `LCZ 000`', 'Würfelzahl in Zeile 2'],
+        ['`LCA 032` · `LCA 042`', 'Leerzeichen, Sternchen dahinter'],
+    ])
+    s.balken('★ Debug-Anzeige: STEP 1 s halten')
+    s.tabelle([50, 0], [
+        ['Zeile 1  `042 ADD 017`', 'nächster Befehl: Adresse, Kürzel, Argument (`ADD#017` = fester Wert).'],
+        ['Zeile 2  `A00.123 S03 V1`', 'Akku (Befehlsteil.Wert), Tiefe des JSR/PSH-Stapels, Ergebnis des letzten Vergleichs (1 = ja).'],
+        ['STEP', 'ein Befehl, danach steht der neue Stand auf dem LCD.'],
+        ['RUN', 'Programm läuft, das LCD zeigt etwa 6-mal je Sekunde den Stand (Programm etwa 1,7-mal langsamer).'],
+        ['STP', 'hält an, das LCD zeigt den Stand an dieser Stelle.'],
+        ['STEP 1 s halten', 'Debug aus, LCD gelöscht, Programme laufen wieder in voller Geschwindigkeit. Beim Einschalten ist Debug aus.'],
+    ])
+    s.y += 2
+    s.absatz('Ohne LCD schadet nichts: Die Befehle laufen ins Leere, das Programm läuft weiter. Bei P5A 000 die Klemmen 1 und 2 auf 1 lassen '
+             '(Wert +3), sonst stört das Programm die I²C-Leitungen.', FARBE['grau'])
+
+
+SEITEN = [seite1, seite2, seite3, seite4]

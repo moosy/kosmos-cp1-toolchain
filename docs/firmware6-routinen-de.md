@@ -4,7 +4,7 @@ Erzeugt von `firmware/v6/routinen.py` aus den Quelltexten und der Symboltabelle 
 
 ## Block 1111 – Bedienung: Tasten CAS/CAL/RUN, Start, Version, Anzeige der Eingaben
 
-Quelle `firmware/v6/bedienung.asm`, 32 Routinen.
+Quelle `firmware/v6/bedienung.asm`, 35 Routinen.
 
 | Adresse | Routine | Zweck |
 |---|---|---|
@@ -18,20 +18,23 @@ Quelle `firmware/v6/bedienung.asm`, 32 Routinen.
 | 78DB | `dst_frage` | „d5t ___“, Grenze A, Vorgabe Fr. F1 = STP |
 | 78EE | `leer_weg` | kein Leerlauf mehr (LEER = 0; wait_key setzt es wieder), damit NIE 04 abgelehnt wird |
 | 7900 | `halten` | Taste R3 1 s gehalten? C = 1. Nach 1/4, 1/2, 3/4 s rechts _ __ ___. |
-| 793F | `s_ende` | Ende |
-| 7955 | `taste_gedrueckt` | Hilfen |
-| 7965 | `kopf_zeigen` | Anzeige S_SYM R2 R5 und leere Ziffern |
-| 7978 | `zeichen_rechts` | R2 (0..3) mal Zeichen R5 in die rechte Dreiergruppe (8 88 888), Rest dunkel |
-| 798A | `bereich_ordnen` | erste/letzte tauschen, falls nötig |
+| 793F | `s_step` | 6.30: STEP. Einsprung aus step_handler_trampoline (JMP ss_haken -> SEL MB1 / JMP s_step). |
+| 7956 | `d_bit7` | Status-Bit 7 = Debug an (S_OVFAUS Bit 1). end_of_instr springt bei Bit 7 in die Debug-Anzeige. |
+| 7968 | `s_ende` | Ende |
+| 797E | `taste_gedrueckt` | Hilfen |
+| 798E | `kopf_zeigen` | Anzeige S_SYM R2 R5 und leere Ziffern |
+| 79A1 | `zeichen_rechts` | R2 (0..3) mal Zeichen R5 in die rechte Dreiergruppe (8 88 888), Rest dunkel |
+| 79B3 | `bereich_ordnen` | erste/letzte tauschen, falls nötig |
 | 7A00 | `eingabe` | Anzeige S_SYM R2 R5 "___", bis zu 3 Ziffern (6.00: Grenze < 100 -> " __", 2 Ziffern), CAS/CAL/RUN übernimmt. |
 | 7A96 | `ei_zwei` | C = 1, wenn S_GRENZE < 100 (Projektnummer: zwei Ziffern). Benutzt R1, A. |
 | 7A9D | `s_run` | RUN: kurz = wie immer (beim Loslassen); 1 s halten = Autoboot-Projekt (bot __, 00 = aus) |
-| 7AC5 | `kopf_5to` | Kopfanzeigen (5.05, 6.00 Projekte): „5to nn“, „LdP nn“, „bot nn“, „Pro nn“ mit F_BANK = Projektnummer |
-| 7ACD | `kopf_ldp` | „LdP nn“ |
-| 7AD5 | `kopf_bot` | „bot nn“ |
-| 7ADD | `kopf_pro` | „Pro nn“ |
-| 7AFD | `job_kopf` | Aufträge der Fernsteuerung mit Interrupt ($80/$81 speichern, $04 laden, $08 Autoboot) – |
-| 7B10 | `bl_zeige` | F_BANK = Projekt, F_NAME 0..5 = Name, F_PUF 0..5 = Kurzanzeige (FF = keine). |
+| 7AC7 | `kopf_5to` | Kopfanzeigen (5.05, 6.00 Projekte): „5to nn“, „LdP nn“, „bot nn“, „Pro nn“ mit F_BANK = Projektnummer |
+| 7ACF | `kopf_ldp` | „LdP nn“ |
+| 7AD7 | `kopf_bot` | „bot nn“ |
+| 7ADF | `kopf_pro` | „Pro nn“ |
+| 7AFF | `job_kopf` | Aufträge der Fernsteuerung mit Interrupt ($80/$81 speichern, $04 laden, $08 Autoboot) – |
+| 7B12 | `bl_zeige` | F_BANK = Projekt, F_NAME 0..5 = Name, F_PUF 0..5 = Kurzanzeige (FF = keine). |
+| 7B14 | `bl_zeige2` |  |
 | 7C00 | `asc_seg` | ab 0x80 dunkel |
 | 7C46 | `boot_warte` | 2 s warten, jede Taste bricht ab. |
 | 7C72 | `bw_taste` | A <> 0, wenn der Interrupt irgendeine Taste als gedrückt führt (0x30..0x35) |
@@ -51,11 +54,11 @@ Quelle `firmware/v6/befehle.asm`, 36 Routinen.
 | 580F | `s_und` | 15 UND xxx: Akku UND Zelle xxx (b_operand: A = Zelle, R0 -> Akku LSB, F1 = Fehler) |
 | 5817 | `s_oder` | 25 ODR xxx: Akku ODER Zelle xxx |
 | 581F | `s_inv` | Befehl > 24 aus step_handler (R1 gerade: zeigt aufs Befehlsbyte) oder Befehl 00 (R1 ungerade) |
-| 5875 | `s_ovf` | 26 OVF x: Schalter in RAM 0x47 (vom Original beim Einschalten gelöscht -> Standard „an“) |
-| 5882 | `s_f006` | Einsprung aus error_f006 (ADD/SUB-Überlauf). A = Ergebnis modulo 256, R0 -> Akku LSB. |
-| 5890 | `s_anz` | Befehl 02 ANZ (Tabelleneintrag zeigt auf anz_neu). R1 -> Argument. |
-| 58BF | `b_operand` | Akku und Zelle xxx prüfen. A = Wert der Zelle, R0 -> Akku LSB. |
-| 58DB | `b_fehler` | Fehler aus b_operand zeigen: R4 = 3 -> F-003, sonst F-005 |
+| 5875 | `s_ovf` | 26 OVF x: Schalter in RAM 0x47 Bit 0 (vom Original beim Einschalten gelöscht -> Standard „an“). |
+| 5886 | `s_f006` | Einsprung aus error_f006 (ADD/SUB-Überlauf). A = Ergebnis modulo 256, R0 -> Akku LSB. |
+| 5896 | `s_anz` | Befehl 02 ANZ (Tabelleneintrag zeigt auf anz_neu). R1 -> Argument. |
+| 58C5 | `b_operand` | Akku und Zelle xxx prüfen. A = Wert der Zelle, R0 -> Akku LSB. |
+| 58E1 | `b_fehler` | Fehler aus b_operand zeigen: R4 = 3 -> F-003, sonst F-005 |
 | 5900 | `s_seg` | 27 SEG xxx (R1 -> Argument). R7 (E/A-Zeiger des Originals) bleibt unberührt. |
 | 5A0A | `s_as` | 28..30 AS1..AS3 xxx (R1 -> Argument, S_ASY = 1..3) |
 | 5A42 | `s_tst` | 31 TST 000: Zifferntaste abwarten. Der Timer-Interrupt legt jede neue Taste in R6' (RAM 0x1E) ab, |
@@ -79,44 +82,47 @@ Quelle `firmware/v6/befehle.asm`, 36 Routinen.
 | 5BDE | `s_sefa` | 5.06 SEF xxx (47): 6 Byte ab xxx im Bilderbereich (Sektor 0x500..0x5FD) der Bank, aus der das Programm geladen |
 | 5BEB | `sa_jov` | 6.10: 48 JOV |
 | 5BF4 | `sa_zuf` | 6.20: 49 ZUF |
-| 5BFD | `s_sefc` | wieder xxx |
-| 5C06 | `s_sefb` | SEF mit Bildadresse in A: ohne Programmprojekt dunkel, sonst Block 1001 (s_sef) |
-| 5C12 | `s_sefl` | SEF ohne Programmprojekt: Anzeige löschen |
-| 5C18 | `s_zuf` | 6.20: 49 ZUF n – Akku = Zufallszahl 0..n-1 (ZUF 0: 0..255). Zustand: 16 Bit in der letzten RAM-Zelle (MEM_SIZE, |
+| 5BFF | `s_sefc` | wieder xxx |
+| 5C08 | `s_sefb` | SEF mit Bildadresse in A: ohne Programmprojekt dunkel, sonst Block 1001 (s_sef) |
+| 5C14 | `s_sefl` | SEF ohne Programmprojekt: Anzeige löschen |
+| 5C1A | `s_zuf` | 6.20: 49 ZUF n – Akku = Zufallszahl 0..n-1 (ZUF 0: 0..255). Zustand: 16 Bit in der letzten RAM-Zelle (MEM_SIZE, |
 
 ## Block 1001 – Aufträge: was mit dem Flash geschehen soll (Projekte, SEF, PSK/FRD/FWR/JOV, Autoboot)
 
-Quelle `firmware/v6/auftraege.asm`, 32 Routinen.
+Quelle `firmware/v6/auftraege.asm`, 35 Routinen.
 
 | Adresse | Routine | Zweck |
 |---|---|---|
 | 4800 | `s_sef` | SEF xxx (aus 1101, F_ANF = xxx, S_PBANK <> 0): 6 Byte ab Sektor-Offset 0x500 + xxx der |
-| 481C | `sf_ok` | PSK/FRD/FWR/JOV nach der Prüfung: Flash da? lesen, schreiben oder laden und springen |
-| 484F | `k_fehler` | Auftrag löschen, F-0(R4) zeigen |
-| 4855 | `k_bereit` | rechts „rdY“, Ende |
-| 4865 | `j_speichern` | Projekt speichern (CAS kurz, NIE $80) |
-| 486B | `j_laden` | Projekt laden (CAL halten, NIE $04) |
-| 4871 | `k_teil` | Teilbereich speichern oder laden (CAS/CAL lang) |
-| 4900 | `ka_anlegen` | Anlegen: erste Lücke für VZ_W Bänke ab Bank 4 (jeder belegte Eintrag, der den Kandidaten schneidet, schiebt ihn |
-| 494C | `ka_frei` | Lücke gefunden: ggf. erst den Verzeichniskopf anlegen (Rest des Sektors FF), dann den Eintrag schreiben |
-| 499E | `kp_bank` | Projekt gefunden bzw. angelegt: A = erste Bank. Jetzt die eigentliche Arbeit. |
-| 49E5 | `ks_speichern` | ganze Bank: Zellen 0..MEM_SIZE aus RAM 0 |
-| 4A00 | `kl_laden` | Bank des Projekts ins RAM laden, Start-PC setzen |
-| 4A44 | `j_autoboot` | Autoboot-Projekt F_BANK (RUN lang, Fernsteuerung $08; 0 = aus) -> Bank 1 (Einstellungen), Byte 0x000 |
-| 4A60 | `j_leeren` | $30 (6.22, Fernsteuerung): Bank F_BANK leeren (beide Sektoren löschen). Der Pi leert damit die reservierten Bänke, |
-| 4A68 | `f_boot` | Autoboot beim Einschalten (aus s_boot): Bank 1, Byte 0x000 (00/FF = aus) |
-| 4A8F | `bl_suche` | nächstes belegtes Projekt nach F_BANK, nach 99 wieder von vorn. Name 0..5 -> F_NAME, |
-| 4AF9 | `vz_adr` | Hilfen fürs Verzeichnis (rufen den Treiber nicht: Stapel) |
-| 4B12 | `vz_kopf` | Adresse 0x000 (Kopf) mit F_SEKT = R6; R1 = F_PUF, R2 = 6 (zum Lesen) |
-| 4B21 | `vz_kennung` | C = 1, wenn F_PUF 0..3 = „CP1V“ |
-| 4B3F | `vz_kopf_puf` | „CP1V“, 01 (Version), A (frei, 00) ab @R1 |
-| 4B50 | `vz_roh` | Rohschreiben vorbereiten: Fenster ab F_OFH:F_OFL (von vz_adr/vz_kopf), R1 Byte aus VZ_PUF; F_JOB = R2 |
-| 4B67 | `vz_kollision` | belegter Eintrag in F_PUF (erste Bank f, reserviert r) gegen den Kandidaten [VZ_S, VZ_S + VZ_W). |
-| 4B8F | `vz_sichern` | / vz_zurueck: Parameter des Auftrags (F_ANF, F_ANZ, F_RAM, F_JOB) <-> VZ_SAV; vz_sichern: F_BANK -> VZ_N |
-| 4BA6 | `vz_zurueck` | Auftragsparameter aus VZ_SAV zurückholen (Gegenstück zu vz_sichern) |
-| 4BB7 | `k_merken` | S_PBANK = erste Bank (F_BANK), S_PRES = reservierte Bänke (für PSK/FRD/FWR/SEF des Programms) |
-| 4C00 | `k_cal_vor` | s_cal-Vorspann: Auftrag der Fernsteuerung, sonst CAL von Hand (1111) |
-| 4C4A | `fni_fp` | $24 Flash -> Pi |
+| 481C | `s_lctles` | LCT x (aus 1101, F_ANF = x, S_PBANK <> 0): 16 Byte ab Sektor-Offset 0x500 + x der Programmbank |
+| 4838 | `sf_ok` | PSK/FRD/FWR/JOV nach der Prüfung: Flash da? lesen, schreiben oder laden und springen |
+| 486B | `k_fehler` | Auftrag löschen, F-0(R4) zeigen |
+| 4871 | `k_bereit` | rechts „rdY“, Ende. 6.40: Projekt ganz gespeichert (VZ_ART 1): vorher Nummer und Name aufs LCD |
+| 487D | `k_bereit2` |  |
+| 488D | `j_speichern` | Projekt speichern (CAS kurz, NIE $80) |
+| 4893 | `j_laden` | Projekt laden (CAL halten, NIE $04) |
+| 4900 | `k_teil` | Teilbereich speichern oder laden (CAS/CAL lang) |
+| 496A | `ka_anlegen` | Anlegen: erste Lücke für VZ_W Bänke ab Bank 4 (jeder belegte Eintrag, der den Kandidaten schneidet, schiebt ihn |
+| 49B6 | `ka_frei` | Lücke gefunden: ggf. erst den Verzeichniskopf anlegen (Rest des Sektors FF), dann den Eintrag schreiben |
+| 4A08 | `kp_bank` | Projekt gefunden bzw. angelegt: A = erste Bank. Jetzt die eigentliche Arbeit. |
+| 4A4F | `ks_speichern` | ganze Bank: Zellen 0..MEM_SIZE aus RAM 0 |
+| 4A66 | `kl_laden` | Bank des Projekts ins RAM laden, Start-PC setzen |
+| 4A97 | `kl_weiter` |  |
+| 4AAC | `j_autoboot` | Autoboot-Projekt F_BANK (RUN lang, Fernsteuerung $08; 0 = aus) -> Bank 1 (Einstellungen), Byte 0x000 |
+| 4AC8 | `j_leeren` | $30 (6.22, Fernsteuerung): Bank F_BANK leeren (beide Sektoren löschen). Der Pi leert damit die reservierten Bänke, |
+| 4AD0 | `f_boot` | Autoboot beim Einschalten (aus s_boot): Bank 1, Byte 0x000 (00/FF = aus) |
+| 4B00 | `bl_suche` | nächstes belegtes Projekt nach F_BANK, nach 99 wieder von vorn. Name 0..5 -> F_NAME, |
+| 4B6A | `vz_adr` | Hilfen fürs Verzeichnis (rufen den Treiber nicht: Stapel) |
+| 4B83 | `vz_kopf` | Adresse 0x000 (Kopf) mit F_SEKT = R6; R1 = F_PUF, R2 = 6 (zum Lesen) |
+| 4B92 | `vz_kennung` | C = 1, wenn F_PUF 0..3 = „CP1V“ |
+| 4BB0 | `vz_kopf_puf` | „CP1V“, 01 (Version), A (frei, 00) ab @R1 |
+| 4BC1 | `vz_roh` | Rohschreiben vorbereiten: Fenster ab F_OFH:F_OFL (von vz_adr/vz_kopf), R1 Byte aus VZ_PUF; F_JOB = R2 |
+| 4BD8 | `vz_kollision` | belegter Eintrag in F_PUF (erste Bank f, reserviert r) gegen den Kandidaten [VZ_S, VZ_S + VZ_W). |
+| 4C00 | `vz_sichern` | / vz_zurueck: Parameter des Auftrags (F_ANF, F_ANZ, F_RAM, F_JOB) <-> VZ_SAV; vz_sichern: F_BANK -> VZ_N |
+| 4C17 | `vz_zurueck` | Auftragsparameter aus VZ_SAV zurückholen (Gegenstück zu vz_sichern) |
+| 4C28 | `k_merken` | S_PBANK = erste Bank (F_BANK), S_PRES = reservierte Bänke (für PSK/FRD/FWR/SEF des Programms) |
+| 4C35 | `k_cal_vor` | s_cal-Vorspann: Auftrag der Fernsteuerung, sonst CAL von Hand (1111) |
+| 4C7F | `fni_fp` | $24 Flash -> Pi |
 | 4D00 | `fni_vz` | $2A (6.00) Verzeichnis kompakt -> Pi: Kopf, dann je belegtem Eintrag n fünf Blöcke [n, 0 x7] und die 32 Byte des |
 | 4D6B | `fni_ve` | $2B (6.00) Verzeichnis-Eintrag F_START = n vom Pi (Kopf $2B, 0, 0, 16 = 4 Blöcke à 8 Byte): direkt in den freien |
 | 4DB0 | `fvz_lies` | R2 Byte (0: keins) von Byte F_ANF des Eintrags F_START (R6 = Sektor von Bank 0) nach F_LPUF; setzt dabei |
@@ -125,7 +131,7 @@ Quelle `firmware/v6/auftraege.asm`, 32 Routinen.
 
 ## Block 1011 – Treiber: wie der Flash gelesen und geschrieben wird, FNI zum Pi
 
-Quelle `firmware/v6/treiber.asm`, 50 Routinen.
+Quelle `firmware/v6/treiber.asm`, 51 Routinen.
 
 | Adresse | Routine | Zweck |
 |---|---|---|
@@ -179,6 +185,46 @@ Quelle `firmware/v6/treiber.asm`, 50 Routinen.
 | 6DD5 | `bit_aus` | C an den Pi. F1 = Zeit um. |
 | 6DDF | `t_takt` | T loslassen, auf T high, dann auf T low (Pi) warten, T festhalten. Je ~200 ms, sonst F1 = 1. |
 | 6DFF | `f_leeren` | Bank F_BANK leeren – beide Sektoren löschen, danach meldet f_zustand $80 (leer). Ohne das |
+| 6E18 | `k_lcdname` | (Ebene 0, aus 1001 kb_lcd über die Tabelle) Name des Projekts VZ_N ($2A) aus dem Verzeichnis |
+
+## Block 1100 – LCD (6.30): I²C an Port 5, Befehle LCI/LCP/LCZ/LCA/LCT, Debug-Anzeige
+
+Quelle `firmware/v6/lcd.asm`, 32 Routinen.
+
+| Adresse | Routine | Zweck |
+|---|---|---|
+| 1800 | `lc_mnem` | 6.30: Befehlskürzel für die Debug-Anzeige (LCD). Muss am Seitenanfang stehen: MOVP liest aus der eigenen Seite. |
+| 18EA | `lc_ptext` | Text ab R1 (Abstand in dieser Seite, <t_…) bis 00 ans LCD. R1 zeigt danach auf die 00. |
+| 1900 | `lc_byte` | R4 = Byte, MSB zuerst, dann ACK-Takt mit SDA = 0. R4 bleibt (8 x RL). Benutzt A, R3; R0 = 3, R2 = Schatten. |
+| 191F | `lc_puls` | A = PCF8574-Byte mit E = 1: einmal so, dann mit E = 0 (das LCD übernimmt bei der fallenden Flanke). |
+| 192A | `lc_zu` | STOP, dann IO aus wie das Original nach P5A. |
+| 193D | `lc_ziff` | A = Wert -> Hunderter, Zehner, Einer nach LC_PUF..+2; R2 danach wieder der Schatten. |
+| 1951 | `lc_auf` | CP3-8155 als IO, R2 = Schatten, START, Adressbyte. R5 = Licht-Bit. R1 bleibt. |
+| 1989 | `lc_chr` | A = Zeichen, lc_cmd: A = Befehl ans LCD (in einer Übertragung). R1 und F1 bleiben. |
+| 198A | `lc_cmd` |  |
+| 19B4 | `lc_warte` | R4 x 1 ms. Benutzt R3, R4. |
+| 19BB | `lc_ein` | A = LCD-Befehl als ganze Übertragung. Löschen (01) und Heim (02) mit 2 ms Pause. |
+| 19D2 | `lc_init` | LCD einrichten (4-Bit-Modus, 2 Zeilen, an ohne Cursor, rechts weiter, löschen). Ganze Übertragung. |
+| 1A00 | `lc_zahl2` | lc_zahl3: A = Wert als drei Ziffern ans LCD, F1 = 1: führende Nullen als Leerzeichen. lc_zahl2: nur Zehner und |
+| 1A07 | `lc_zahl3` |  |
+| 1A26 | `lc_leer` | R1 Leerzeichen ans LCD. |
+| 1A2D | `s_lcd` | 6.30: LCD-Befehle (A = Befehl - 49, R1 -> Argument) |
+| 1A4A | `s_lci` |  |
+| 1A70 | `s_lcp` |  |
+| 1AAC | `s_lcz` |  |
+| 1AE4 | `s_lca` |  |
+| 1B00 | `s_lct` |  |
+| 1B17 | `s_lctaus` | Text aus LC_PUF ans LCD (aus 1001 nach dem Lesen), bis 00 oder FF, höchstens 16 Zeichen. |
+| 1B2E | `s_dbg` |  |
+| 1B3E | `d_zeigen` | Stand aufs LCD, danach je nach Status weiter (STEP: pc_handler, STP: Zelle 0, sonst nächster Befehl). |
+| 1BA0 | `d_zeile2` |  |
+| 1BFC | `s_dbgschalt` | STEP 1 s gehalten hat Debug umgeschaltet (bedienung.asm). An: LCD einrichten, Stand zeigen; |
+| 1C16 | `lc_boot` | aus s_boot nach der Versionsanzeige (1 s: das LCD ist längst wach). „Kosmos CP1“ / „Version 6.40“ |
+| 1C2A | `lc_bcd` |  |
+| 1C35 | `lc_nr2` | LC_NR als zwei Ziffern ans LCD |
+| 1C48 | `lc_name` | Zeile 2 = 16 Byte Name ab F_NAME ($60); 00, FF und Steuerzeichen als Leerzeichen |
+| 1C63 | `lc_bl` | CAL blättern (aus bl_zeige, 1111): „Projekt 07“ / Name. Nummer = F_BANK, Name 16 Byte in F_NAME. |
+| 1C7E | `lc_fertig` | Projekt gesichert/geladen (aus 1011 k_lcdname, Name in F_NAME): „07 gesichert“ bzw. „07 geladen“ / |
 
 ## Block 0xxx – Original mit Haken, Fernsteuerung im Interrupt
 
@@ -210,9 +256,9 @@ Die unteren acht 2-KB-Blöcke sind gleich: das Kosmos-Original (nicht im Repo) m
 | 03DC | `rc_abfrage` | Statusabfrage vorbereiten (aus rt_hoch): RAM 0x20..0x3A, ab dem nächsten Takt je ein Byte |
 | 03EA | `rb_schreib` | 03 aa ww: ein Byte ins interne RAM (aus rc_befehl, R1 wird in rb_ende zurückgeholt) |
 
-## Sprungtabelle (60 Einträge: 39 Sprünge zu_X, 21 Fernaufrufe fa_X; in jedem oberen Block an derselben Stelle)
+## Sprungtabelle (74 Einträge: 53 Sprünge zu_X, 21 Fernaufrufe fa_X; in jedem oberen Block an derselben Stelle)
 
 `zu_X` wechselt in den Block von X und springt (JMP). `fa_X` ist ein Fernaufruf von 1001 nach 1011: `ORL P1,#$20` / `CALL X` / `ANL P1,#$df` / `RET`, kostet eine Stapelebene.
 
-`zu_add_imm`, `zu_bl_suche`, `zu_bl_zeige`, `zu_boot_warte`, `zu_end_of_instr`, `zu_error_f003`, `zu_error_f005`, `zu_f_boot`, `zu_inc_pc`, `zu_j_autoboot`, `zu_j_laden`, `zu_j_speichern`, `zu_job_kopf`, `zu_k_cal_vor`, `zu_k_teil`, `zu_run_weiter`, `zu_s_anz`, `zu_s_cal_ui`, `zu_s_f006`, `zu_s_inv`, `zu_s_neg`, `zu_s_p1aus`, `zu_s_pcset`, `zu_s_sef`, `zu_s_und`, `zu_s_vzg`, `zu_sf_ok`, `zu_show_error`, `zu_vgl_imm`, `zu_vgr_imm`, `zu_vkl_imm`, `zu_wait_key`, `zu_fn_abgelehnt`, `zu_fn_fehler`, `zu_fn_gut`, `zu_fni_cp`, `zu_fni_pc`, `zu_k_bereit`, `zu_s_ende`, `fa_anz_durch`, `fa_blk_aus`, `fa_blk_ein`, `fa_f_da`, `fa_f_frd`, `fa_f_fwr`, `fa_f_leeren`, `fa_f_lies`, `fa_f_prog`, `fa_f_zustand`, `fa_fn_an`, `fa_fn_anh_lies`, `fa_fn_aus`, `fa_fn_bank_pruef`, `fa_fn_block`, `fa_fn_flash_lies`, `fa_fn_links`, `fa_fn_weiter`, `fa_kopf_fuellen`, `fa_kopf_n`, `fa_kopf_pruef`
+`zu_add_imm`, `zu_bl_suche`, `zu_bl_zeige`, `zu_bl_zeige2`, `zu_boot_warte`, `zu_dbg_weiter`, `zu_end_of_instr`, `zu_error_f003`, `zu_error_f005`, `zu_f_boot`, `zu_inc_pc`, `zu_j_autoboot`, `zu_j_laden`, `zu_j_speichern`, `zu_job_kopf`, `zu_k_bereit2`, `zu_k_cal_vor`, `zu_k_teil`, `zu_kl_weiter`, `zu_lc_bl`, `zu_lc_boot`, `zu_run_weiter`, `zu_s_anz`, `zu_s_cal_ui`, `zu_s_dbg`, `zu_s_dbgschalt`, `zu_s_f006`, `zu_s_inv`, `zu_s_lcd`, `zu_s_lctaus`, `zu_s_lctles`, `zu_s_neg`, `zu_s_p1aus`, `zu_s_pcset`, `zu_s_sef`, `zu_s_und`, `zu_s_vzg`, `zu_sf_ok`, `zu_show_error`, `zu_vgl_imm`, `zu_vgr_imm`, `zu_vkl_imm`, `zu_wait_key`, `zu_wait_key2`, `zu_fn_abgelehnt`, `zu_fn_fehler`, `zu_fn_gut`, `zu_fni_cp`, `zu_fni_pc`, `zu_k_bereit`, `zu_k_lcdname`, `zu_lc_fertig`, `zu_s_ende`, `fa_anz_durch`, `fa_blk_aus`, `fa_blk_ein`, `fa_f_da`, `fa_f_frd`, `fa_f_fwr`, `fa_f_leeren`, `fa_f_lies`, `fa_f_prog`, `fa_f_zustand`, `fa_fn_an`, `fa_fn_anh_lies`, `fa_fn_aus`, `fa_fn_bank_pruef`, `fa_fn_block`, `fa_fn_flash_lies`, `fa_fn_links`, `fa_fn_weiter`, `fa_kopf_fuellen`, `fa_kopf_n`, `fa_kopf_pruef`
 

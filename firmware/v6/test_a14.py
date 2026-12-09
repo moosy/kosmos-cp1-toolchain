@@ -1,5 +1,5 @@
-"""6.00: AT28C256 – A13 = P1.5, A14 = P1.1 (SCK, SPI Mode 3). Abbild-Aufbau, Code läuft nur in den Blöcken 1111, 1011, 1101, 1001,
-aus Hälfte 2 nur der eine Befehl im SCK-Fenster von spi; Timer-Interrupts mitten im Fenster gehen gut."""
+"""6.00: AT28C256 – A13 = P1.5, A14 = P1.1 (SCK, SPI Mode 3). Abbild-Aufbau, Code läuft nur in den Blöcken 1111, 1011, 1101, 1001
+(6.30: und 1100, LCD), aus Hälfte 2 nur der eine Befehl im SCK-Fenster von spi; Timer-Interrupts mitten im Fenster gehen gut."""
 import sys
 sys.path.insert(0, '.')
 from sim48 import CP1, SPIFlash, text
@@ -17,7 +17,9 @@ pruef('Hälfte 2 = Hälfte 6 (Spiegel für das SCK-Fenster)', H[2] == H[6])
 TAB, TAB_B = SYM['TABELLE'] & 0xFFF, SYM['TABELLE_1011'] & 0xFFF      # Sprungtabelle: Offset im Block (ganz / Teil für 1011)
 pruef('Sprungtabelle in allen Blöcken außer 1011/1010 ganz gleich', all(H[i][TAB:] == H[7][TAB:] for i in (0, 1, 3, 4, 5)) and TAB >= 0xE00, hex(TAB))
 pruef('1011/1010 tragen den oberen Teil der Tabelle', H[6][TAB_B:] == H[7][TAB_B:] and TAB <= TAB_B, hex(TAB_B))
-pruef('Reserveblöcke 1000, 1100, 1110 sonst leer', all(H[i][0x800:TAB] == bytes([0xFF]) * (TAB - 0x800) for i in (0, 1, 3)))
+pruef('Reserveblöcke 1000, 1110 sonst leer', all(H[i][0x800:TAB] == bytes([0xFF]) * (TAB - 0x800) for i in (0, 3)))
+pruef('6.30: Block 1100 enthält Code (LCD), Befehlskürzel am Blockanfang', H[1][0x800:0x802] == bytes([0xA3, 0x83]) and H[1][0x802:0x805] == b'---', H[1][0x800:0x806].hex())
+pruef('6.30: Tabelleneinträge setzen auch P1.1 (ORL P1,#$32)', H[7][TAB:TAB + 2] == bytes([0x89, 0x32]), H[7][TAB:TAB + 2].hex())
 pruef('1101 (Befehle) und 1001 (Aufträge) enthalten Code', all(H[i][0x800:0x900] != bytes([0xFF]) * 0x100 for i in (4, 5)))
 fa = sorted(k for k in SYM if k.startswith('fa_'))
 pruef('Fernaufrufe 1001 -> 1011 liegen im Tabellenteil von 1011 (gleiche Bytes in beiden Blöcken)',
@@ -46,7 +48,7 @@ pruef('FRD-Daten richtig', all(m.cp3.ram[2 * (n - 128) + 1] == n - 120 for n in 
 pruef('FWR in Bank 9 angekommen (Zellen 120..139 = 0..19)', any(all(fl.m[9 * 0x2000 + s * 0x1000 + 2 * (120 + i) + 1] == i for i in range(20)) and fl.m[9 * 0x2000 + s * 0x1000 + 0x211] == 0 for s in (0, 1)))
 pruef('aus Hälfte 2 oben nur das Fenster geholt', set(m.holungen) == fenster, {hex(k): v for k, v in m.holungen.items()})
 pruef('Fenster oft durchlaufen', min(m.holungen.values()) > 1000, m.holungen)
-pruef('Timer-Interrupts mitten im Fenster (Hälfte 2) kamen vor und gingen gut', m.int_haelften.get(2, 0) > 0 and set(m.int_haelften) <= {2, 4, 5, 6},
+pruef('Timer-Interrupts mitten im Fenster (Hälfte 2) kamen vor und gingen gut', m.int_haelften.get(2, 0) > 0 and set(m.int_haelften) <= {1, 2, 4, 5, 6},   # 6.30: auch Block 1100 (LCD, A14 = 0)
       m.int_haelften)
 pruef('P1 danach wieder ganz high', m.p1 == 0xFF, hex(m.p1))
 print('ALLES OK' if not f else f'{f} FEHLER'); sys.exit(1 if f else 0)

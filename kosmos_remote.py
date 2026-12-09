@@ -461,8 +461,12 @@ class Leitung:
         an = k['anzeige'] or (bytes(e['anzeige']) if e['anzeige'] else None)
         st = k['roh'][0x13]
         q = paket_aus_baenken([k] + teile, e['name'] or '') if teile else None
+        if q:                                                          # je Teil nur, was nicht schon der Kern hat
+            tn = re.findall(r'^>>teil\s+(\d+)\s+(\S+)', q, re.M)
+            namen_q = paket_namen_text(k['namen'], [(int(nr_), name_, {a: n for a, n in t['namen'].items() if k['namen'].get(a) != n})
+                                                    for (nr_, name_), t in zip(tn, teile)])
         return {'projekt': e['nr'], 'bank': e['bank'], 'name': e['name'] or k['name'], 'start': 0 if st == 0xFF else st,
-                'namen': '' if q else namen_text(namen), 'namen_aus_bank': bool(k['namen']) and not q,
+                'namen': namen_q if q else namen_text(namen), 'namen_aus_bank': bool(k['namen']),
                 'anzeige': text_aus_anzeige(an) if an else '', 'bilder': bilder_text(k['bilder']),
                 'zellen': {f'{a:03d}': list(v) for a, v in k['zellen'].items()},
                 'paket': bool(q), 'teile': 1 + len(teile) if q else 1,
@@ -733,6 +737,13 @@ def bild_aus_text(text):
     """„MInEn“ (wie das Anzeige-Feld, „.“ = Punkt der Stelle davor, beliebig lang) oder „#118,121,56“ -> Bytes,
     mindestens 6 (mit dunklen Stellen aufgefüllt)"""
     text = text.rstrip('\r\n')                # Leerzeichen zählen (Lauftexte)
+    t = text.strip()
+    if t.startswith('"'):                      # 6.30: LCD-Text für LCT: ASCII, mit 00 abgeschlossen, nicht aufgefüllt
+        if len(t) < 2 or not t.endswith('"'): raise ValueError(f'Text {t}: erwartet "Text"')
+        inhalt = t[1:-1]
+        if not inhalt or any(not 0x20 <= ord(c) <= 0x7E for c in inhalt):
+            raise ValueError(f'Text {t}: nur ASCII-Zeichen (Leerzeichen bis ~), nicht leer')
+        return inhalt.encode('ascii') + b'\0'
     if text.strip().startswith('#'):
         text = text.strip()
         werte = [int(x) for x in re.split(r'[,\s]+', text[1:].strip()) if x]
@@ -751,6 +762,8 @@ def bild_text(b):
     t = text_aus_anzeige(b)
     for v in (t.rstrip(' '), t):
         if '?' not in v and bild_aus_text(v) == bytes(b): return v
+    if len(b) >= 2 and b[-1] == 0 and all(0x20 <= x <= 0x7E for x in b[:-1]):   # 6.30: LCD-Text
+        return '"' + bytes(b[:-1]).decode('ascii') + '"'
     return '#' + ','.join(str(x) for x in b)
 
 
@@ -771,8 +784,8 @@ def bilder_text(bilder):
     return ''.join(f'{n}={bild_text(b)}\n' for n, b in bilder)
 
 
-SEF_RE = re.compile(r'^(\s*(?:\d{1,3}:?\s+)?(?:SEF|AKO|PSK|(?:ADD|SUB|VGL|VGR|VKL|UND|ODR)\s*#)\s*)([A-Za-z_]\w*)(?:\+(\d+))?',
-                    re.I | re.M)                # Bildnamen als Wert: SEF titel, AKO lauf, ADD #lauf, SEF lauf+3
+SEF_RE = re.compile(r'^(\s*(?:\d{1,3}:?\s+)?(?:SEF|LCT|AKO|PSK|(?:ADD|SUB|VGL|VGR|VKL|UND|ODR)\s*#)\s*)([A-Za-z_]\w*)(?:\+(\d+))?',
+                    re.I | re.M)                # Bildnamen als Wert: SEF titel, AKO lauf, ADD #lauf, SEF lauf+3, 6.30: LCT gruss
 
 
 def sef_aufloesen(quelltext, bilder):
@@ -795,7 +808,7 @@ def sef_benennen(listing, bilder):
         for p, n, l in starts:
             if p <= x < p + l: return m.group(1) + (n if x == p else f'{n}+{x - p}') + ' ' * max(0, 3 - len(n))
         return m.group(0)
-    return re.sub(r'(SEF )(\d{3})', ersetze, listing)
+    return re.sub(r'((?:SEF|LCT) )(\d{3})', ersetze, listing)
 
 
 def anzeige_aus_bytes(d):
@@ -853,6 +866,26 @@ def namen_aus_bytes(d):
 
 def namen_text(namen):
     return ''.join(f'{a:03d}={n}\n' for a, n in sorted(namen.items()))
+
+
+TEIL_KOPF_RE = re.compile(r'^\s*//\s*teil\b', re.I)
+
+
+def paket_namen_text(kern, teile):
+    """Namen eines Overlay-Pakets für das Namen-Feld, gegliedert wie der Quelltext: „// kern“, dann je Teil
+    „// teil k name“ mit den Namen, die nur dieser Teil hat (alle Teile teilen sich denselben Bereich)"""
+    out = '// kern\n' + namen_text(kern)
+    for k, name, nm in teile:
+        out += f'// teil {k} {name}\n' + namen_text(nm)
+    return out
+
+
+def kern_namen_lesen(text):
+    """Namen-Feld eines Pakets -> nur die Kern-Namen (alles vor dem ersten „// teil“). Die Namen der Teile kommen
+    beim Assemblieren aus ihren Marken im Quelltext; aus dem Feld dürfen sie nicht in andere Teile rutschen."""
+    zeilen = (text or '').splitlines()
+    i = next((i for i, z in enumerate(zeilen) if TEIL_KOPF_RE.match(z)), len(zeilen))
+    return namen_lesen('\n'.join(zeilen[:i]))
 
 
 def _php(name):
@@ -913,7 +946,7 @@ def assemblieren(quelltext, namen_alt='', bilder_text_=''):
             z = m.group(1) + f'>{m.group(2)}:'.ljust(28) + f'{marken[m.group(2)]:03d}'
         zeilen.append(z)
     namen = {a: n for n, a in marken.items() if NAME_RE.match(n)}
-    for a, n in namen_lesen(namen_alt).items():
+    for a, n in kern_namen_lesen(namen_alt).items():   # bei Paket-Text nur der Kern-Abschnitt
         if n not in marken and a not in namen:
             namen[a] = n
     belegt = [n for n, v in zellen.items() if v != (0, 0)]
@@ -1054,7 +1087,7 @@ def paket_assemblieren(quelltext, namen_alt='', bilder_text_=''):
             z = mm.group(1) + f'>{mm.group(2)}:'.ljust(28) + f'{tab[mm.group(2)]:03d}'
         zeilen.append(z)
     knamen = {v: n for n, v in kern_marken.items() if NAME_RE.match(n)}
-    for adr, n in namen_lesen(namen_alt).items():
+    for adr, n in kern_namen_lesen(namen_alt).items():
         if n not in kern_marken and adr not in knamen: knamen[adr] = n
     baenke = {0: {'zellen': kz, 'namen': knamen}}
     for t in ergebnis_teile:
@@ -1064,6 +1097,8 @@ def paket_assemblieren(quelltext, namen_alt='', bilder_text_=''):
     belegt = [n for n, v in kz.items() if v != (0, 0)]
     return {'baenke': liste, 'bereich': bereich, 'teile': [{k: t[k] for k in ('k', 'name', 'laenge')} for t in ergebnis_teile],
             'zellen': kz, 'namen': knamen, 'quelltext': '\n'.join(zeilen), 'bilder': bilder,
+            'namen_text': paket_namen_text(knamen, [(t['k'], t['name'], {v: n for n, v in teil_marken[t['k']].items()
+                                                                          if NAME_RE.match(n)}) for t in ergebnis_teile]),
             'von': 0, 'bis': max(belegt or [0])}
 
 
@@ -1185,7 +1220,7 @@ def serve(port):
                 if self.path == '/api/assemblieren':
                     paket = ist_paket(req['quelltext'])
                     r = (paket_assemblieren if paket else assemblieren)(req['quelltext'], req.get('namen', ''), req.get('bilder', ''))
-                    return self.antwort(200, {'quelltext': r['quelltext'], 'namen': namen_text(r['namen']),
+                    return self.antwort(200, {'quelltext': r['quelltext'], 'namen': r.get('namen_text') or namen_text(r['namen']),
                                               'bilder': bilder_text(r['bilder']),
                                               'zellen': {f'{k:03d}': list(v) for k, v in sorted(r['zellen'].items())},
                                               'bis': r['bis'], 'teile': r.get('teile', []), 'bereich': r.get('bereich')})

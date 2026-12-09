@@ -136,7 +136,7 @@
         <div class="rechts">
           <label for="namen">Namen (Adresse=Name)</label>
           <textarea id="namen" spellcheck="false" placeholder="035=display_loop&#10;134=punkte"></textarea>
-          <label for="bilder" title="Bilder für SEF (ab Firmware 5.06): liegen im Flash des Projekts, nicht im RAM. Im Programm: SEF titel, SEF lauf+3. „.“ = Punkt, #1,2,3 = Segmentwerte. Gelten, nachdem das Programm mit „Editor speichern“ im Projekt liegt.">Bilder für SEF (Name=Text)</label>
+          <label for="bilder" title="Bilder für SEF (ab Firmware 5.06): liegen im Flash des Projekts, nicht im RAM. Im Programm: SEF titel, SEF lauf+3. „.“ = Punkt, #1,2,3 = Segmentwerte. LCD-Texte für LCT (ab Firmware 6.30) in Anführungszeichen: gruss=&quot;Hallo Welt&quot;, im Programm LCT gruss. Gelten, nachdem das Programm mit „Editor speichern“ im Projekt liegt.">Bilder für SEF, Texte für LCT (Name=Text)</label>
           <textarea id="bilder" spellcheck="false" placeholder="titel=MInEn&#10;explo=8.8.8.8.8.8.&#10;lauf=  HALLO CP1  "></textarea>
         </div>
       </div>
@@ -379,11 +379,11 @@ $('#datei').onchange = e => {
       const r = await api('/api/disasm', { zellen: JSON.parse(text), namen: nm.value, bilder: bl.value });
       insEditor(r.listing, name);
     } else {
-      const namen = [...text.matchAll(/^\/\/ (\d{1,3}=\w+)\s*$/gm)].map(m => m[1]);   // von „Als .koa sichern“
+      const namen = [...text.matchAll(/^\/\/ (\d{1,3}=\w+|\/\/ (?:kern|teil \d+ \S+))\s*$/gm)].map(m => m[1]);   // von „Als .koa sichern“, Pakete mit Abschnitten
       if (namen.length) nm.value = namen.join('\n') + '\n';
       const bilder = [...text.matchAll(/^\/\/ @(\w+=.*)$/gm)].map(m => m[1]);
       if (bilder.length) bl.value = bilder.join('\n') + '\n';
-      insEditor(text.replace(/\n*\/\/ Bilder\n(\/\/ @.*\n?)*\s*$/, '\n').replace(/\n*\/\/ Namen\n(\/\/ \d{1,3}=\w+\s*\n?)*\s*$/, '\n'), name);
+      insEditor(text.replace(/\n*\/\/ Bilder\n(\/\/ @.*\n?)*\s*$/, '\n').replace(/\n*\/\/ Namen\n(\/\/ (?:\d{1,3}=\w+|\/\/ (?:kern|teil \d+ \S+))\s*\n?)*\s*$/, '\n'), name);
     }
     return `${f.name} geöffnet`;
   });

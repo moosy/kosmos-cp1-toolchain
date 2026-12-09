@@ -1,6 +1,6 @@
 # Kosmos CP1 – Firmware 6.x (AT28C256)
 
-Stand 2026-11-18, Firmware **6.22**, alle 20 Testreihen grün. **Seit 2026-11-18 im CP1** auf dem AT28C256 (zuerst 6.21, am selben Tag 6.22). Rückfall: 6.21 auf einem zweiten 28C256, 5.08 auf dem alten AT28C64B (nur mit dem alten Flash-Format).
+Stand 2026-12-09, Firmware **6.41**. **Seit 2026-11-23 im CP1** auf dem AT28C256 (gebrannt auf den früheren 6.30-Chip). Rückfall: 6.40 auf dem zweiten 28C256, 5.08 auf dem alten AT28C64B (nur mit dem alten Flash-Format). Davor: 6.21/6.22 seit 2026-11-18.
 
 - Routinenliste mit Adressen: [`firmware6-routinen-de.md`](firmware6-routinen-de.md) (erzeugt)
 - Bedienung zum Ausdrucken: [`cp1-schnelluebersicht-6.pdf`](../cp1-schnelluebersicht-6.pdf), drei Seiten
@@ -21,6 +21,9 @@ Ab 6.00 gilt das Schema **M.mf**:
 | 6.20 | **49 ZUF**, Zufallszahl (Xorshift 16 Bit, Timer eingemischt). |
 | 6.21 | INP nimmt Befehle bis 49 an, JOV und ZUF lassen sich also auch eintippen. |
 | 6.22 | **Bank leeren:** neuer Auftrag `$30`, und ein neu angelegtes Projekt bekommt alle reservierten Bänke leer. |
+| 6.30 | **LCD 2×16** an Port 5 (HD44780 hinter PCF8574, I²C, Block 1100): Befehle **50–54 LCI LCP LCZ LCA LCT**. **Debug-Anzeige:** STEP 1 s halten schaltet um, das LCD zeigt dann nach jedem Schritt den nächsten Befehl, Akku, Stapeltiefe und Vergleich. |
+| 6.40 | LCD-Meldungen beim Einschalten („Kosmos CP1“ / „Version“), beim Blättern und Laden mit CAL und beim Sichern mit CAS. Debug: nach STEP kein PC und kein Trennpunkt auf der 7-Segment-Anzeige. |
+| 6.41 | Fehlerbehebung: Mit Debug ging ein Tastendruck während der LCD-Ausgabe fast immer verloren (der Interrupt hält eine neue Taste nur ~15 ms bereit, eine Debug-Ausgabe dauert ~90 ms; TSE-Würfelschleife hielt nicht an). Jetzt merkt sich die Firmware bei jedem LCD-Byte eine gedrückte Ziffer in 0x44, wie VZG beim Warten. |
 
 ## Warum ein neuer Chip
 
@@ -51,7 +54,8 @@ Ein Block ist 2 KB groß. Sein Name besteht aus den vier Adressbits **A11 A12 A1
 | **1001** | 0x4800–0x4FFF | **Aufträge**: *was* mit dem Flash geschehen soll (Projekte, Blättern, SEF, PSK/FRD/FWR/JOV, Autoboot) | `auftraege.asm` | 349 Byte |
 | **1011** | 0x6800–0x6FFF | **Treiber**: *wie* der Flash gelesen und geschrieben wird (`spi`, `f_*`), FNI zum Pi | `treiber.asm` | 386 Byte |
 | 1010 | 0x2800–0x2FFF | Spiegel von 1011 (SCK-Fenster) | gebaut | – |
-| 1000, 1100, 1110 | | Reserve, erst bei Platznot | | 6 KB |
+| 1100 | 0x1800–0x1FFF | **LCD** (I²C zum PCF8574, Befehle LCI…LCT, Debug-Anzeige, Meldungen), seit 6.30. Läuft mit A14 = 0, jeder Weg hinaus über die Sprungtabelle | `lcd.asm` | |
+| 1000, 1110 | | Reserve, erst bei Platznot | | 4 KB |
 
 Die Trennung zwischen 1001 und 1011 ist Absicht. Wer wissen will, was CAS tut, liest 1001. Wer wissen will, wie ein Sektor geschrieben wird, liest 1011.
 
@@ -140,7 +144,14 @@ Die vollständige Liste steht in den `.equ`-Zeilen von `bedienung.asm` und `trei
 | 36–38 | PSK / FRD / FWR | wie 5.x, aber **Bank k relativ zum Projekt** (PSK 0 = erste Bank) | `s_fbef` → `sf_ok` (1001) |
 | 48 | **JOV z** | `PSK k / PSK n / JOV z`: n Zellen (0 = 256) ab z aus Bank k des Projekts an dieselbe Stelle ins RAM, dann weiter bei z. Leere Bank, Überlauf, k zu groß oder kein Projekt → F-003. | `sa_jov` (1101) → `sf_jov` (1001) |
 | 49 | **ZUF n** | Akku = Zufallszahl 0 … n−1, `ZUF 0` = 0–255. Zustand: 16 Bit in der **letzten RAM-Zelle** (255 bzw. 127). Bei jedem Aufruf wird das Timer-Register eingemischt. Xorshift 7/9/8, Periode 65535, Werte ≥ n werden verworfen. Dauert ~0,9 ms. | `s_zuf` (1101) |
-| 50–99 | | F-002 | |
+| 50 | **LCI** | LCD einrichten und löschen, Licht an. `LCI 063` u. Ä.: andere Adresse (032–039, 056–063), sonst F-005. | `lcd.asm` (1100) |
+| 51 | **LCP xxx** | Schreibstelle 000–015 Zeile 1, 016–031 Zeile 2; 253 Licht an, 254 Licht aus, 255 löschen. | |
+| 52 | **LCZ 00x** | Akku als Zahl: 000 ohne führende Nullen, 001 mit Vorzeichen wie ANZ 001, 002 dreistellig. | |
+| 53 | **LCA xxx** | ein Zeichen (ASCII), `LCA 000` = Zeichen aus dem Akku. ~3 ms. | |
+| 54 | **LCT xxx** | Text aus der eigenen Bank (wie SEF, mit 00 abgeschlossen), bis 16 Zeichen; `LCT 254`: Stelle aus dem Akku. Auf der Webseite im Feld Bilder: `gruss="Hallo Welt"`, im Programm `LCT gruss`. ~30 ms je Zeile. | |
+| 55–99 | | F-002 | |
+
+**LCD-Anschluss:** Port 5 = CP3-8155 Port C, Klemme 1 = SCL (PC0), Klemme 2 = SDA (PC1); Klemmen 3–6 bleiben dem Programm. Der CP1 treibt beide Leitungen hart (nur Schreiben, der PCF8574 dehnt den Takt nie). PCF8574 → LCD: P0 RS, P1 RW (0), P2 E, P3 Licht, P4–P7 D4–D7. Einstellungen in S_OVFAUS (0x47): Bit 1 Debug, Bit 2 Licht aus, Bits 4–6 Adresse, Bit 7 PCF8574A. Standardadresse $27.
 
 **Eintippen:** Seit 6.21 nimmt INP Befehle bis 49 an, JOV und ZUF gehen also auch über die Tastatur. Die Grenze steckt im Original-Haken `ADD A,#$ce` (256 − 50) in `build6.py`. In 6.20 stand dort `#$d0`, und INP nahm nur Befehle bis 47.
 
@@ -180,12 +191,12 @@ Beim Einschalten erscheint 1 s lang `6.22`, dann 2 s lang `bot nn`. Jede Taste b
 cd firmware
 cp /pfad/zu/cp1.asm .        # Kosmos-Original (asig, bitgleich zu MAME cp1-2716), nicht im Repo
 python3 v6/build6.py         # -> v6/cp1v6-eeprom.bin (32 KB), cp1v6.sym, cp1v6.ohneint
-sh v6/alle_tests.sh          # 19 Testreihen im Simulator (sim48), mit PROJEKTE=<Ordner mit .cp1> 20
+sh v6/alle_tests.sh          # 23 Testreihen im Simulator (sim48), mit PROJEKTE=<Ordner mit .cp1> 24
                              # grün nur, wenn jede Reihe mit Exit-Code 0 und „ALLES OK“ endet
 python3 v6/routinen.py > ../docs/firmware6-routinen-de.md
 ```
 
-- **Erwarteter Hash** (SHA-256 des Abbilds), Anfang: 6.00 `f0c70050c6eeee32`, 6.10 `1c65d5c9d65e7161`, 6.20 `9bd7de80ba731d48`, 6.21 `e595c1d5c3480317`, **6.22 `3c306906ce87cb37`**.
+- **Erwarteter Hash** (SHA-256 des Abbilds), Anfang: 6.00 `f0c70050c6eeee32`, 6.10 `1c65d5c9d65e7161`, 6.20 `9bd7de80ba731d48`, 6.21 `e595c1d5c3480317`, 6.22 `3c306906ce87cb37`, **6.41 `14c556c27622065e`**.
 - **Pi-Software 6.x:** liegt im Hauptordner des Repos (`kosmos_remote.py`, `.html`, `kosmos_rc.c`, Assembler und Disassembler mit ZUF/JOV/LADE) und läuft so auf bastelpi.
   - Die Fassung für 5.07 liegt in `firmware/v5/pi/`. Die 5.x-Tests nehmen sie von dort, `kosmos_schnell.py` teilen sich beide.
 
@@ -194,4 +205,5 @@ python3 v6/routinen.py > ../docs/firmware6-routinen-de.md
 - `bank-leeren` meldet auch bei älterer Firmware „geleert“: Sie verwirft `$30`, und der Pi kann das nicht unterscheiden.
 - Die LADE-Regel prüft der Assembler nicht.
 - `projekt-einspielen` löscht einen schon gesetzten Autoboot nicht.
+- Overlay-Pakete im Editor (seit 2026-12-09): Das Namen-Feld ist nach `// kern` und `// teil k name` gegliedert. Beim Assemblieren gilt aus dem Feld nur der Kern-Abschnitt, die Namen der Teile kommen aus ihren Marken im Quelltext.
 - Lädt der Pi ein Programm, schreibt er alle 256 Zellen. Dabei wird auch die ZUF-Zelle 0, was harmlos ist: ZUF macht aus 0 eine 1.

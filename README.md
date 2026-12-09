@@ -7,7 +7,8 @@ A comprehensive collection of documentation can be found at
 http://www.8bit-homecomputermuseum.at/computer/kosmos_computer_praxis_cp1.html.
 
 **Firmware 6.x** for the AT28C256 (32 KB: four 2 KB blocks of own code, 99 projects in the flash, overlays with JOV,
-random numbers with ZUF) runs in the CP1 since 2026-11-18 (6.22). The Pi tools in this root directory belong to 6.x.
+random numbers with ZUF, 2x16 LCD on port 5 with a debug display since 6.30) runs in the CP1, currently 6.41
+(since 2026-11-23). The Pi tools in this root directory belong to 6.x.
 Overview with block layout (German): [docs/firmware6-de.md](docs/firmware6-de.md), every routine with its address:
 [docs/firmware6-routinen-de.md](docs/firmware6-routinen-de.md), quick reference 6.22 (German, 3 pages A4):
 [cp1-schnelluebersicht-6.pdf](cp1-schnelluebersicht-6.pdf), sources: [firmware/v6/](firmware/v6/).

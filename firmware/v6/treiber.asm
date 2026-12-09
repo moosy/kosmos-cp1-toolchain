@@ -1166,3 +1166,34 @@ fle_l:          CLR  A
                 MOV  @R0, #$10
                 JZ   fle_l              ; nach Sektor 0 noch Sektor 1
                 RET
+
+; 6.40 k_lcdname: (Ebene 0, aus 1001 kb_lcd über die Tabelle) Name des Projekts VZ_N ($2A) aus dem Verzeichnis
+; (Bank 0, Eintrag ab 0x300 + 32 (n - 1)) nach F_NAME, 16 Byte; dann in 1100 aufs LCD (lc_fertig).
+k_lcdname:      MOV  R0, #F_BANK
+                MOV  @R0, #$00
+                CALL f_zustand          ; R6 = gültiger Sektor des Verzeichnisses
+                MOV  R0, #$2a           ; VZ_N
+                MOV  A, @R0
+                DEC  A
+                MOV  R4, A
+                RR   A
+                RR   A
+                RR   A
+                ANL  A, #$1f
+                ADD  A, #$03
+                MOV  R0, #F_OFH
+                MOV  @R0, A             ; 0x300 + (n - 1) / 8 * 0x100
+                MOV  A, R4
+                ANL  A, #$07
+                SWAP A
+                RL   A
+                INC  R0
+                MOV  @R0, A             ; + (n - 1) % 8 * 32
+                MOV  R0, #F_SEKT
+                MOV  A, R6
+                MOV  @R0, A
+                MOV  R1, #F_NAME
+                MOV  R2, #16
+                CALL f_lies
+                JMP  zu_lc_fertig
+

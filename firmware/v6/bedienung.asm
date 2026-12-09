@@ -65,6 +65,7 @@
                 .equ T_CAS,     $11
                 .equ T_CLR,     $12
                 .equ T_RUN,     $10
+                .equ T_STEP,    $0e
 
                 ; Segmente (gfedcba)
                 .equ G_C,  $39
@@ -294,6 +295,42 @@ hl_kurz:        CLR  C
                 RET
 
 ; ---------------------------------------------------------------------
+; 6.30: STEP. Einsprung aus step_handler_trampoline (JMP ss_haken -> SEL MB1 / JMP s_step).
+; 1 s halten schaltet die Debug-Anzeige auf dem LCD um (S_OVFAUS Bit 1, weiter in 1101 s_dbgschalt);
+; kurz wie das Original (ein Befehl), vorher das Debug-Bit im Status neu setzen.
+; ---------------------------------------------------------------------
+s_step:         CALL leer_weg
+                MOV  R3, #T_STEP
+                CALL halten
+                JNC  ss_kurz
+                MOV  R0, #S_OVFAUS
+                MOV  A, @R0
+                XRL  A, #$02
+                MOV  @R0, A
+                CALL d_bit7
+                JMP  zu_s_dbgschalt
+ss_kurz:        CALL d_bit7
+                SEL  MB0
+                JMP  step_handler
+
+; d_bit7: Status-Bit 7 = Debug an (S_OVFAUS Bit 1). end_of_instr springt bei Bit 7 in die Debug-Anzeige.
+; HLT löscht alle Status-Bits außer STP, deshalb setzen RUN und STEP es jedes Mal neu. Benutzt A, R0, R1.
+d_bit7:         MOV  R0, #S_OVFAUS
+                MOV  A, @R0
+                ANL  A, #$02
+                RR   A
+                RR   A                  ; Bit 1 -> Bit 7
+                MOV  R1, A
+                DIS  TCNTI              ; der Interrupt setzt im Status die Tasten-Bits
+                MOV  R0, #STATUS
+                MOV  A, @R0
+                ANL  A, #$7f
+                ORL  A, R1
+                MOV  @R0, A
+                EN   TCNTI
+                RET
+
+; ---------------------------------------------------------------------
 ; Ende
 ; ---------------------------------------------------------------------
 s_ende:         ORL  P1, #$c0           ; Leitungen D und T in Ruhe (high)
@@ -508,7 +545,8 @@ s_run:          CALL leer_weg           ; R6 bleibt
                 CALL kopf_bot
                 JMP  zu_j_autoboot
 sr_abbr:        JMP  s_abbruch
-sr_kurz:        MOV  A, R6              ; verdrängter Original-Code von run_handler
+sr_kurz:        CALL d_bit7             ; 6.30: Debug-Bit im Status neu (HLT löscht es)
+                MOV  A, R6              ; verdrängter Original-Code von run_handler
                 XRL  A, #$01
                 SEL  MB0
                 JMP  run_weiter
@@ -571,7 +609,8 @@ jk_l:           CALL kopf_ldp
 ; Erst „Pro nn“ ~0,4 s, dann die Anzeige (sonst der Name über asc_seg). CAL kurz: nächstes Projekt,
 ; CAL halten: laden. Ziffer: normale Eingabe „Pro _n“. STP: Abbruch.
 ; ---------------------------------------------------------------------
-bl_zeige:       CALL kopf_pro
+bl_zeige:       JMP  zu_lc_bl           ; 6.40: Nummer und Name aufs LCD (1100), zurück nach bl_zeige2
+bl_zeige2:      CALL kopf_pro
                 MOV  R0, #F_PUF
                 MOV  A, @R0
                 INC  A
@@ -756,12 +795,12 @@ sb_r:           MOV  @R0, #$00          ; 0x20..0x47; LEER/AUFTRAG (0x16/0x17) u
                 MOV  @R0, #$01
                 EN   TCNTI
                 STRT T
-                MOV  R0, #$22           ; VRAM: _ _6.22 _ (Version M.mf: Architektur . Benutzer Fehler)
+                MOV  R0, #$22           ; VRAM: _ _6.41 _ (Version M.mf: Architektur . Benutzer Fehler)
                 MOV  @R0, #$fd          ; 6 mit Punkt
                 INC  R0
-                MOV  @R0, #$5b          ; 2
+                MOV  @R0, #$66          ; 4
                 INC  R0
-                MOV  @R0, #$5b          ; 2   (Version 6.22)
+                MOV  @R0, #$06          ; 1   (Version 6.41)
                 MOV  R0, #S_ZAEHL       ; 4 x 250 ms (delay_millis braucht R2 und R3)
                 MOV  @R0, #4
 sb_w:           MOV  R3, #250
@@ -773,7 +812,7 @@ sb_w:           MOV  R3, #250
                 DEC  A
                 MOV  @R0, A
                 JNZ  sb_w
-                JMP  zu_f_boot
+                JMP  zu_lc_boot         ; 6.40: Meldung aufs LCD (1100), dann weiter wie bisher (f_boot)
 
 ; ---------------------------------------------------------------------
 ; Original-Demos, ab 5.00 hier oben (Platz unten für die Fernsteuerung):

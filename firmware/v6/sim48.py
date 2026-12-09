@@ -28,6 +28,7 @@ TASTEN = {'0': (4, 0), '1': (4, 1), '2': (4, 2), '3': (4, 3), '4': (3, 0), '5': 
 class P8155:
     def __init__(self, vorhanden=True):
         self.ram = bytearray(256); self.pa = self.pb = self.pc = 0xFF; self.da = vorhanden
+        self.pc_haken = None    # 6.30: Aufruf mit dem neuen Port-C-Wert (LCD an Port 5 des CP3)
         self.ziffer = [0] * 6   # was leuchtete, während Ziffer n (PCn = 0) an war: Port A, Bit 7 = Punkt (PA7)
         self.neue_zeile = False
 
@@ -42,7 +43,9 @@ class P8155:
                     for n in range(6):
                         if (self.pc & 0x3F) == (0x3F & ~(1 << n)): self.ziffer[n] = w
             elif r == 2: self.pb = w
-            elif r == 3: self.pc = w; self.neue_zeile = True
+            elif r == 3:
+                self.pc = w; self.neue_zeile = True
+                if self.pc_haken: self.pc_haken(w)
         else:
             self.ram[adr] = w
 
@@ -51,6 +54,86 @@ class P8155:
         if io:
             return {1: self.pa, 2: self.pb, 3: self.pc}.get(adr & 7, 0xFF)
         return self.ram[adr]
+
+
+class LCD1602:
+    """6.30: LCD 2x16 (HD44780) hinter einem PCF8574 an Port 5 des CP3: PC0 = SCL, PC1 = SDA (Klemme 1/2).
+    Liest den I²C-Verkehr mit und meldet Verstöße: Datenwechsel bei SCL = 1 mitten im Byte, SCL und SDA im selben
+    Schreibzugriff geändert, der CP1 treibt im ACK-Takt eine 1 gegen den quittierenden PCF8574, LCD-Befehl zu früh
+    nach Löschen/Heim (1,52 ms). PCF8574: P0 RS, P1 RW, P2 E, P3 Licht, P4..P7 D4..D7."""
+    def __init__(self, adresse=0x27, uhr=lambda: 0):
+        self.adresse = adresse; self.uhr = uhr
+        self.scl = self.sda = 1
+        self.zustand = 'ruhe'; self.bits = 0; self.byte = 0; self.unser = False
+        self.pcf = 0xFF; self.licht = 1
+        self.acht_bit = True; self.halb = None       # HD44780 startet im 8-Bit-Modus
+        self.ddram = bytearray(b' ' * 0x80); self.ac = 0
+        self.fehler = []; self.befehle = []; self.zeichen = 0; self.besetzt_bis = 0
+        self.uebertragungen = 0; self.pcf_bytes = 0; self.fremde_adressen = []
+
+    def port(self, w):
+        scl, sda = w & 1, (w >> 1) & 1
+        if scl != self.scl and sda != self.sda and not (scl and sda):
+            self.fehler.append(f'SCL und SDA zugleich geändert ({self.scl}{self.sda} -> {scl}{sda})')
+        if self.scl and scl and sda != self.sda:          # Datenleitung wechselt bei SCL = 1: START oder STOP
+            if not sda:
+                if self.zustand != 'ruhe' and self.bits not in (0, 9):
+                    self.fehler.append(f'START mitten im Byte (Bit {self.bits})')
+                self.zustand = 'adresse'; self.bits = 0; self.byte = 0; self.uebertragungen += 1
+            else:
+                self.zustand = 'ruhe'
+        elif scl and not self.scl and self.zustand != 'ruhe':   # steigende Flanke: Bit übernehmen
+            if self.bits < 8:
+                self.byte = (self.byte << 1 | sda) & 0xFF
+            elif self.zustand == 'daten' and self.unser or self.zustand == 'adresse' and self.byte >> 1 == self.adresse:
+                if sda: self.fehler.append('CP1 treibt im ACK-Takt 1 gegen den PCF8574')
+            self.bits += 1
+        elif not scl and self.scl and self.zustand != 'ruhe' and self.bits == 9:   # fallend nach dem ACK
+            if self.zustand == 'adresse':
+                self.unser = self.byte >> 1 == self.adresse and not self.byte & 1
+                if not self.unser: self.fremde_adressen.append(self.byte >> 1)
+                self.zustand = 'daten'
+            elif self.unser:
+                self.pcf_bytes += 1; self._pcf(self.byte)
+            self.bits = 0; self.byte = 0
+        self.scl, self.sda = scl, sda
+
+    def _pcf(self, b):
+        alt = self.pcf; self.pcf = b; self.licht = b >> 3 & 1
+        if alt & 4 and not b & 4:                        # E fällt: Halbbyte übernehmen
+            if b & 2: self.fehler.append('RW = 1 (Lesen) – nicht vorgesehen')
+            self._halbbyte(b >> 4, b & 1)
+
+    def _halbbyte(self, d, rs):
+        if self.acht_bit:
+            self._ausfuehren(d << 4, rs); return
+        if self.halb is None: self.halb = (d, rs); return
+        h, rs0 = self.halb; self.halb = None
+        if rs0 != rs: self.fehler.append('RS wechselt zwischen den Halbbytes')
+        self._ausfuehren(h << 4 | d, rs)
+
+    def _ausfuehren(self, b, rs):
+        t = self.uhr()
+        if t < self.besetzt_bis: self.fehler.append(f'LCD noch beschäftigt ({self.besetzt_bis - t:.0f} µs zu früh)')
+        self.besetzt_bis = t + 37
+        if rs:
+            self.ddram[self.ac & 0x7F] = b; self.zeichen += 1
+            self.ac = (self.ac + 1) & 0x7F
+            return
+        self.befehle.append(b)
+        if b == 0x01: self.ddram[:] = b' ' * 0x80; self.ac = 0; self.besetzt_bis = t + 1520
+        elif b & 0xFE == 0x02: self.ac = 0; self.besetzt_bis = t + 1520
+        elif b & 0x80: self.ac = b & 0x7F
+        elif b & 0xE0 == 0x20:
+            vier = not b & 0x10
+            if self.acht_bit and vier: self.acht_bit = False; self.halb = None
+            elif not self.acht_bit and not vier: self.acht_bit = True
+
+    def zeile(self, n):
+        return self.ddram[0x40 * n:0x40 * n + 16].decode('latin-1')
+
+    def text(self):
+        return self.zeile(0) + '|' + self.zeile(1)
 
 
 class SPIFlash:
@@ -133,7 +216,7 @@ class CP1:
         self.gross = len(rom) == 0x8000
         self.holungen = {}          # 32 KB: Adresse -> Anzahl der Holungen aus den oberen 2 KB von Hälfte 2 (SCK-Fenster)
         self.int_haelften = {}
-        self.code_bloecke = {7, 6, 5, 4, 2}  # 6.x: oben erlaubt: 1111 Bedienung, 1011 Treiber, 1101 Befehle, 1001 Aufträge, 1010 SCK-Fenster
+        self.code_bloecke = {7, 6, 5, 4, 2, 1}  # 6.x: oben erlaubt: 1111 Bedienung, 1011 Treiber, 1101 Befehle, 1001 Aufträge, 1010 SCK-Fenster, 6.30: 1100 LCD
         _oi = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cp1v6.ohneint')   # 6.x: vom Build als
         self.ohne_int = {int(z, 16) for z in open(_oi)} if os.path.exists(_oi) else set()   # [ohne Interrupt] geprüft
         self.block_holungen = {}         # Hälfte (A12 + 2·A13 + 4·A14) -> Holungen aus den oberen 2 KB      # 32 KB: Hälfte -> Anzahl Timer-Interrupts, die außerhalb von Hälfte 7 begonnen haben
@@ -147,6 +230,7 @@ class CP1:
         self.p1 = 0xFF; self.p2 = 0xFF
         self.zyk = 0
         self.intern = P8155(); self.cp3 = P8155(cp3)
+        self.lcd = None             # 6.30: lcd_anschliessen()
         self.tasten = []            # (taste, von_us, bis_us)
         self.pi = lambda t: 1       # Pegel, den der Pi auf P1.7 legt (1 = lässt los / high)
         self.geraet = None          # 5.00: Pi-Modell mit zwei Leitungen (t_low/d_low, tick(cp1) je Befehl)
@@ -158,6 +242,11 @@ class CP1:
             while not (self.ram[0x20] == 0x73 and self.tcnti) and t < 3_000_000:
                 t += 10_000; self.bis(t)
             self.zyk = 0; self.p1_log = []
+
+    def lcd_anschliessen(self, adresse=0x27):
+        self.lcd = LCD1602(adresse, lambda: self.us)
+        self.cp3.pc_haken = self.lcd.port
+        return self.lcd
 
     # --- Hilfen
     @property

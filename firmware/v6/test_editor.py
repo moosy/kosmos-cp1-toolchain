@@ -88,6 +88,32 @@ p2 = kr.paket_projekt(r['listing'], 'Wuerfelminen', r['start'], r['namen'], r['b
 pruef('wieder assembliert: alle Bänke Zelle für Zelle gleich', len(p2['baenke']) == 6 and all(a['zellen'] == b['zellen'] for a, b in zip(p['baenke'], p2['baenke'])))
 pruef('Labels und Bilder gleich', all(a['labels'] == b['labels'] for a, b in zip(p['baenke'], p2['baenke'])) and p2['baenke'][0]['bilder'] == p['baenke'][0]['bilder'])
 
+print('Namen-Feld bei Paketen: Kern und jeder Teil als eigener Abschnitt')
+import re as _re
+def abschnitte(t):
+    out, cur = {}, None
+    for z in t.splitlines():
+        m = _re.match(r'^// (kern|teil \d+ \S+)$', z)
+        if m: cur = m.group(1); out[cur] = {}; continue
+        m = _re.match(r'^(\d{3})=(\S+)$', z)
+        if m: out[cur][int(m.group(1))] = m.group(2)
+    return out
+ab = abschnitte(r['namen'])
+pruef('Laden: Namen-Feld gefüllt, namen_aus_bank', r['namen_aus_bank'] and list(ab) == ['kern'] + [f'teil {k} {n}' for k, n in enumerate(['spiel', 'bonus', 'anim', 'wuerfel', 'ergebnis'], 1)], list(ab))
+pruef('Laden: Kern-Namen = Labels der Kern-Bank', ab['kern'] == {int(a): n for a, n in p['baenke'][0]['labels'].items()}, ab['kern'])
+pruef('Laden: je Teil genau seine eigenen Labels', all(ab[f'teil {k} {n}'] == {int(a): x for a, x in p['baenke'][k]['labels'].items() if int(a) not in ab['kern'] or ab['kern'][int(a)] != x}
+                                                       for k, n in enumerate(['spiel', 'bonus', 'anim', 'wuerfel', 'ergebnis'], 1)))
+pruef('Teile haben Namen (sonst wäre der Test leer)', all(ab[x] for x in ab))
+ra = kr.paket_assemblieren(r['listing'], r['namen'], r['bilder'])
+pruef('Assemblieren: gleiches gegliedertes Namen-Feld wie beim Laden', abschnitte(ra['namen_text']) == ab, ra['namen_text'][:200])
+p3 = kr.paket_projekt(r['listing'], 'Wuerfelminen', r['start'], ra['namen_text'], r['bilder'])
+p4 = kr.paket_projekt(r['listing'], 'Wuerfelminen', r['start'], kr.paket_assemblieren(r['listing'], ra['namen_text'], r['bilder'])['namen_text'], r['bilder'])
+pruef('zweimal assembliert mit Namen-Feld: Bänke, Labels gleich wie das Original', all(a['zellen'] == b['zellen'] == c['zellen'] and a['labels'] == b['labels'] == c['labels'] for a, b, c in zip(p['baenke'], p3['baenke'], p4['baenke'])))
+fremd = '// kern\n' + kr.namen_text(ab['kern']) + '// teil 1 spiel\n150=nur_im_teil\n'
+pf = kr.paket_projekt(r['listing'], 'Wuerfelminen', r['start'], fremd, r['bilder'])
+pruef('Teil-Abschnitt rutscht nicht in Kern oder andere Teile', 150 not in ab['kern'] and all(b_['labels'].get('150') != 'nur_im_teil' for b_ in pf['baenke']))
+pruef('kern_namen_lesen ohne Abschnitte = namen_lesen', kr.kern_namen_lesen('035=a\n134=b\n') == kr.namen_lesen('035=a\n134=b\n'))
+
 print('Sicherung (.cp1) behält die Teilnamen')
 s = L.projekt_sichern(7)
 pruef('projekt-sichern: Teilnamen je Bank', [b.get('name') for b in s['baenke']] == [None, 'spiel', 'bonus', 'anim', 'wuerfel', 'ergebnis'], [b.get('name') for b in s['baenke']])

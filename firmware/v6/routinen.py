@@ -8,7 +8,8 @@ D = os.path.dirname(os.path.abspath(__file__))
 BLOECKE = [('1111', 'bedienung.asm', 'Bedienung: Tasten CAS/CAL/RUN, Start, Version, Anzeige der Eingaben'),
            ('1101', 'befehle.asm', 'Befehle: alle neuen und geänderten CP1-Befehle'),
            ('1001', 'auftraege.asm', 'Aufträge: was mit dem Flash geschehen soll (Projekte, SEF, PSK/FRD/FWR/JOV, Autoboot)'),
-           ('1011', 'treiber.asm', 'Treiber: wie der Flash gelesen und geschrieben wird, FNI zum Pi')]
+           ('1011', 'treiber.asm', 'Treiber: wie der Flash gelesen und geschrieben wird, FNI zum Pi'),
+           ('1100', 'lcd.asm', 'LCD (6.30): I²C an Port 5, Befehle LCI/LCP/LCZ/LCA/LCT, Debug-Anzeige')]
 UNTEN = [('rc_unten.asm', '0x712–0x7E0 (tote alte CAL-Routine)'), ('rc_seite1.asm', '0x1C8–0x1FE (tote alte CAS-Routine)'),
          ('rc_seite3.asm', '0x3BD–0x3F2 (tote alte Kassetten-Senderoutine)')]
 

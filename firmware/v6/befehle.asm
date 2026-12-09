@@ -109,20 +109,27 @@ si_seg:         INC  R1
 si_oder:        INC  R1
                 JMP  s_oder
 
-; 26 OVF x: Schalter in RAM 0x47 (vom Original beim Einschalten gelöscht -> Standard „an“)
+; 26 OVF x: Schalter in RAM 0x47 Bit 0 (vom Original beim Einschalten gelöscht -> Standard „an“).
+; 6.30: Die übrigen Bits von 0x47 gehören dem LCD (Debug, Licht, Adresse) und bleiben.
 s_ovf:          MOVX A, @R1
                 MOV  R0, #S_OVFAUS
                 JZ   so_aus
-                MOV  @R0, #$00
+                MOV  A, @R0
+                ANL  A, #$fe
+                MOV  @R0, A
                 JMP  zu_inc_pc
-so_aus:         MOV  @R0, #$01
+so_aus:         MOV  A, @R0
+                ORL  A, #$01
+                MOV  @R0, A
                 JMP  zu_inc_pc
 
 ; s_f006: Einsprung aus error_f006 (ADD/SUB-Überlauf). A = Ergebnis modulo 256, R0 -> Akku LSB.
 s_f006:         MOV  R4, A
                 MOV  R1, #S_OVFAUS
                 MOV  A, @R1
-                JZ   sf_fehler
+                JB0  sf_aus             ; 6.30: nur Bit 0 (die übrigen Bits gehören dem LCD)
+                JMP  sf_fehler
+sf_aus:
                 MOV  A, R4
                 MOV  @R0, A             ; Überlauf aus: umgebrochenes Ergebnis speichern
                 JMP  zu_inc_pc
@@ -625,8 +632,9 @@ sa_jov:         DEC  A                  ; 6.10: 48 JOV
                 MOV  R2, #2
                 JMP  sf_gem2
 sa_zuf:         DEC  A                  ; 6.20: 49 ZUF
-                JNZ  sa_f002
+                JNZ  sa_lcd
                 JMP  s_zuf
+sa_lcd:         JMP  zu_s_lcd           ; 6.30: 50..54 LCD in Block 1100 (A = Befehl - 49), sonst F-002
 sa_leer:        JMP  s_sefl
 sa_akku:        JMP  s_sefk
 

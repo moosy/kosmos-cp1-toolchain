@@ -34,7 +34,7 @@ src = src[:i0] + "opcode_NEG:     SEL  MB1            ; -> NEG mit Maske (Block 
 rep("error_f006:     MOV  R4, #$06\n                JMP  show_error     ; F-006\n",
     "error_f006:     SEL  MB1            ; -> OVF-Schalter (Block 1101 über die Tabelle)\n                JMP  zu_s_f006\n                NOP\n")
 rep("ADD  A, #$e7        ; add (256 - 25) to check for max opcode",
-    "ADD  A, #$ce        ; (256 - 50): 6.21: INP nimmt Befehle bis 49 an (48 JOV, 49 ZUF; 5.06: bis 47)")
+    "ADD  A, #$c9        ; (256 - 55): 6.30: INP nimmt Befehle bis 54 an (50..54 LCD; 6.21: bis 49, 5.06: bis 47)")
 # 5.06: Marken hinter den Zellenprüfungen von ADD/VGL/VGR/VKL für die Befehle mit festem Wert (nur Marken, Bytes gleich)
 rep("                JF1  execute_sub_trampoline ; if F1 is set, it's a SUB\n",
     "add_imm:        JF1  execute_sub_trampoline ; if F1 is set, it's a SUB\n")
@@ -75,6 +75,50 @@ rep("                CALL clear_ram\n                EN   TCNTI          ; enabl
 i0 = src.index("save_memory:\n                MOV  R1, #$00")
 i1 = src.index("clear_access_ram_extension_status_bit:\n")
 src = src[:i0] + open(RC_SEITE3,encoding='utf-8').read() + "\n                .org $3f3\n\n" + src[i1:]
+# 6.30: Debug-Anzeige. end_of_instr: das zweite Laden des Status war überflüssig (A hat ihn noch); dafür
+# JB7 dbg_haken davor (Status-Bit 7 = Debug an). 14 Byte gegen 13, das freie Byte und das nie erreichte
+# JMP wait_key hinter pc_handler_trampoline (2 Byte) ergeben dbg_haken (3 Byte). Alles bleibt in Seite 6.
+rep("""cp3_installed:  JF0  stop_execution ;
+                MOV  R0, #STATUS
+                MOV  A, @R0         ; load status byte
+                JB1  pc_handler_trampoline ; jump if STEP pressed. If not, we're done.
+                MOV  R0, #STATUS
+                MOV  A, @R0         ; Load status byte
+                JB0  print_content_of_addr_0 ; print addr 0 if STP pressed
+""", """cp3_installed:  JF0  stop_execution ;
+                MOV  R0, #STATUS
+                MOV  A, @R0         ; load status byte
+                JB7  dbg_haken      ; 6.30: Debug an -> LCD (Block 1100 s_dbg), zurück nach dbg_weiter (A = Status)
+dbg_weiter:     JB1  pc_handler_trampoline ; jump if STEP pressed. If not, we're done.
+                JB0  print_content_of_addr_0 ; print addr 0 if STP pressed
+""")
+rep("""; ??????? NEVER REACHED?
+                JMP  wait_key
+""", """dbg_haken:      SEL  MB1            ; 6.30: Debug-Anzeige (Block 1100 über die Tabelle)
+                JMP  zu_s_dbg
+""")
+# 6.30: STEP-Taste: 1 s halten = Debug an/aus. Trampolin auf einen Stummel im toten Code vor der Befehlstabelle
+# (8 Byte bei 0x3F8, nie erreicht: asig „Dead code?“). Die Befehlstabelle dahinter muss bei 0x400 bleiben.
+rep("step_handler_trampoline: JMP  step_handler\n", "step_handler_trampoline: JMP  ss_haken\n")
+rep("""; ????? Dead code?
+                NOP
+                .db $ef, $54
+                XCH  A, R0
+                .db $d2, $36
+                NOP
+                EN   I
+""", """ss_haken:       SEL  MB1            ; 6.30: STEP -> Block 1111 s_step (1 s halten = Debug an/aus)
+                JMP  s_step
+                NOP
+                NOP
+                NOP
+                NOP
+                NOP
+""")
+assert src.index("opcode_jmpp_table:") and True
+# 6.40: Marke hinter dem CALL dp_warte in wait_key (nur eine Marke, Bytes gleich): die Debug-Warteschleife in 1100
+# springt mit einer Taste in R6' hierher, ohne dass dp_warte die Punkte der Anzeige anfasst.
+rep("                MOV  A, @R0         ; check for key\n", "wait_key2:      MOV  A, @R0         ; check for key (6.40: Einsprung mit R0 = 0x1e)\n")
 # RUN: 1 s halten schaltet die Fernsteuerung (3 Byte gegen 3 Byte)
 rep("run_handler:    MOV  A, R6          ; Load # of entered digits\n                XRL  A, #$01        ; is it 1?\n                JNZ  not_one        ; jump if not.\n",
     "run_handler:    SEL  MB1            ; -> RUN halten = Fernsteuerung an/aus (Block 1101 über die Tabelle)\n                JMP  s_run\nrun_weiter:     JNZ  not_one        ; jump if not.\n")
@@ -100,6 +144,7 @@ BLOECKE = [  # (Name, Datei, Basis)
     ('1011', 'v6/treiber.asm',  0x6000),   # Flash-Treiber und FNI-Übertragung
     ('1101', 'v6/befehle.asm',  0x5000),   # Befehle
     ('1001', 'v6/auftraege.asm', 0x4000),  # Aufträge (Tasten, SEF, PSK/FRD/FWR, Autoboot), ruft den Treiber per fa_X
+    ('1100', 'v6/lcd.asm',      0x1000),   # 6.30: LCD und Debug-Anzeige. A14 = 0: SCK low, harmlos bei CS# = high
 ]
 KNAPP = 0x6000          # 1011 trägt nur den Teil der Tabelle, der ihn betrifft (Ziel oder Absprung in 1011)
 SPIEGEL = {0x2000: 0x6000}                 # 1010 = Kopie von 1011 (SCK-Fenster in spi)
@@ -121,7 +166,7 @@ for n, t, b in texte:
         if heimat.get(x) in (None, b): raise SystemExit(f'fa_{x}: Ziel unten oder im eigenen Block (CALL genügt)')
         fern[x] = (b, heimat[x])
 def umschalten(von, nach):                          # Befehle, die P1 von Block von auf Block nach bringen
-    a = [(0x10, 0x1000), (0x20, 0x2000)]
+    a = [(0x10, 0x1000), (0x20, 0x2000), (0x02, 0x4000)]   # 6.30: auch A14 (P1.1), für Block 1100
     setz = sum(bit for bit, adr in a if nach & adr and not von & adr)
     loesch = sum(bit for bit, adr in a if von & adr and not nach & adr)
     r = []
@@ -136,11 +181,12 @@ def fern_eintrag(x):
 def eintrag(z):
     b = heimat.get(z)
     if b is None:                                   # unten
-        return [f'zu_{z}:'.ljust(16) + 'ORL  P1, #$30', '                SEL  MB0', f'                JMP  {z}'], 5
+        return [f'zu_{z}:'.ljust(16) + 'ORL  P1, #$32', '                SEL  MB0', f'                JMP  {z}'], 5
     if b == 0x7000:
-        return [f'zu_{z}:'.ljust(16) + 'ORL  P1, #$30', f'                JMP  {z}'], 4
-    maske = 0xFF & ~(0 if b & 0x1000 else 0x10) & ~(0 if b & 0x2000 else 0x20)
-    return [f'zu_{z}:'.ljust(16) + 'ORL  P1, #$30', f'                ANL  P1, #${maske:02x}', f'                JMP  {z}'], 6
+        return [f'zu_{z}:'.ljust(16) + 'ORL  P1, #$32', f'                JMP  {z}'], 4
+    # 6.30: ORL #$32 statt #$30 – auch P1.1 (A14/SCK) auf 1, damit es aus Block 1100 (A14 = 0) zurückgeht
+    maske = 0xFF & ~(0 if b & 0x1000 else 0x10) & ~(0 if b & 0x2000 else 0x20) & ~(0 if b & 0x4000 else 0x02)
+    return [f'zu_{z}:'.ljust(16) + 'ORL  P1, #$32', f'                ANL  P1, #${maske:02x}', f'                JMP  {z}'], 6
 # Reihenfolge: erst die übrigen Einträge, ganz oben die für 1011 (so endet 1011s Teil am Blockende)
 TAB_Z, TAB_N, TAB_K = [], 0, 0
 for z in [z for z in ziele if z not in fuer_knapp] + [z for z in ziele if z in fuer_knapp]:

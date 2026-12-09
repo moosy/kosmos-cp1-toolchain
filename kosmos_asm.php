@@ -64,7 +64,12 @@ $cmd = array(
   46 => "ODR#",
   47 => "SEF",  # ab Firmware 5.06: Bild aus der Projektbank
   48 => "JOV",  # ab Firmware 6.10: Overlay laden und hinspringen (PSK k / PSK n / JOV z)
-  49 => "ZUF"   # ab Firmware 6.20: Zufallszahl 0..n-1 (ZUF 0: 0..255)
+  49 => "ZUF",  # ab Firmware 6.20: Zufallszahl 0..n-1 (ZUF 0: 0..255)
+  50 => "LCI",  # 50–54 ab Firmware 6.30: LCD 2x16 an Port 5 (I²C, Klemme 1 SCL, Klemme 2 SDA)
+  51 => "LCP",
+  52 => "LCZ",
+  53 => "LCA",
+  54 => "LCT"
 );
 
 $cmddesc = array(
@@ -117,7 +122,12 @@ $cmddesc = array(
   46 => "Akku bitweise ODER %s (ab Firmware 5.06)",
   47 => "Zellen %s bis +5 der Bilderbank 255 als Segmentmuster anzeigen (255 = Anzeige löschen; ab Firmware 5.06)",
   48 => "Overlay: n Zellen ab %s aus Bank k des Projekts laden (PSK k, PSK n), dann dorthin springen (ab Firmware 6.10)",
-  49 => "Zufallszahl 0 bis %s minus 1 in den Akku (0: 0 bis 255); Zustand in der letzten Zelle (ab Firmware 6.20)"
+  49 => "Zufallszahl 0 bis %s minus 1 in den Akku (0: 0 bis 255); Zustand in der letzten Zelle (ab Firmware 6.20)",
+  50 => "LCD einrichten und löschen, Licht an; I²C-Adresse %s dezimal (000 = 039 = \$27; 032–039, 056–063) (ab Firmware 6.30)",
+  51 => "LCD: Schreibstelle %s (000–015 Zeile 1, 016–031 Zeile 2; 253 Licht an, 254 Licht aus, 255 löschen) (ab Firmware 6.30)",
+  52 => "LCD: Akku als Zahl, Format %s (000 = ohne führende Nullen, 001 = mit Vorzeichen, 002 = mit Nullen) (ab Firmware 6.30)",
+  53 => "LCD: Zeichen %s (ASCII; 000 = Low-Byte des Akkus) (ab Firmware 6.30)",
+  54 => "LCD: Text ab %s im Bilderbereich des Projekts (bis 00, höchstens 16 Zeichen; 254 = Stelle aus dem Akku) (ab Firmware 6.30)"
 );
 
 $noarg = array("HLT","RET","PSH","POP");

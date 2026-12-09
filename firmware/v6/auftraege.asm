@@ -30,6 +30,27 @@ s_sef:          MOV  R0, #S_PBANK
                 CALL fa_f_lies
                 JMP  zu_inc_pc
 
+; 6.30 s_lctles: LCT x (aus 1101, F_ANF = x, S_PBANK <> 0): 16 Byte ab Sektor-Offset 0x500 + x der Programmbank
+; nach LC_PUF ($60), dann in 1100 ans LCD (s_lctaus). Wie s_sef, nur Ziel und Länge anders.
+s_lctles:       MOV  R0, #S_PBANK
+                MOV  A, @R0
+                MOV  R0, #F_BANK
+                MOV  @R0, A
+                CALL fa_f_zustand
+                MOV  A, R6
+                MOV  R0, #F_SEKT
+                MOV  @R0, A
+                INC  R0
+                MOV  @R0, #$05          ; F_OFH: Bilderbereich ab 0x500
+                MOV  R1, #F_ANF
+                MOV  A, @R1
+                INC  R0
+                MOV  @R0, A             ; F_OFL = x
+                MOV  R1, #$60           ; LC_PUF
+                MOV  R2, #16
+                CALL fa_f_lies
+                JMP  zu_s_lctaus
+
 sf_ok:          CALL fa_f_da                    ; PSK/FRD/FWR/JOV nach der Prüfung: Flash da? lesen, schreiben oder laden und springen
                 JNC  sf_f010
                 CALL fa_f_zustand
@@ -88,8 +109,18 @@ k_fehler:       MOV  R0, #F_JOB
                 .equ VZ_SAV,  $6c       ; 4 Byte: F_ANF, F_ANZ, F_RAM, F_JOB des Auftrags
                 .equ VZ_JOB,  $6f       ; (VZ_SAV + 3)
 
-; k_bereit: rechts „rdY“, Ende
-k_bereit:       MOV  R0, #$23
+; k_bereit: rechts „rdY“, Ende. 6.40: Projekt ganz gespeichert (VZ_ART 1): vorher Nummer und Name aufs LCD
+; (1011 k_lcdname liest den Namen aus dem Verzeichnis, 1100 lc_fertig zeigt ihn, zurück nach k_bereit2). Laden
+; (VZ_ART 2) endet nicht hier: kl_pc springt nach kb_lcd, lc_fertig kehrt dann nach kl_weiter zurück.
+k_bereit:       MOV  R0, #VZ_ART
+                MOV  A, @R0
+                ANL  A, #$1f
+                DEC  A
+                JZ   kb_lcd             ; 1 = ganzes Projekt gespeichert (Laden kommt aus kl_pc hierher)
+                JMP  k_bereit2
+kb_lcd:         JMP  zu_k_lcdname       ; 6.40: Name lesen (1011), aufs LCD (1100), zurück nach k_bereit2/kl_weiter
+
+k_bereit2:      MOV  R0, #$23
                 MOV  @R0, #G_R
                 INC  R0
                 MOV  @R0, #G_D
@@ -102,9 +133,11 @@ k_ende:         MOV  R0, #F_JOB
 j_speichern:    MOV  R0, #VZ_ART                ; Projekt speichern (CAS kurz, NIE $80)
                 MOV  @R0, #1
                 JMP  k_projekt
+
 j_laden:        MOV  R0, #VZ_ART                ; Projekt laden (CAL halten, NIE $04)
                 MOV  @R0, #2
                 JMP  k_projekt
+
 k_teil:         MOV  R0, #VZ_ART                ; Teilbereich speichern oder laden (CAS/CAL lang)
                 MOV  @R0, #3
 k_projekt:      CALL fa_f_da
@@ -356,7 +389,8 @@ kl_laden:       MOV  A, R6                      ; Bank des Projekts ins RAM lade
 kl_pc:          CALL k_merken
                 MOV  R0, #S_RSP
                 MOV  @R0, #$00
-                MOV  R0, #F_JOB
+                JMP  kb_lcd             ; 6.40: „07 geladen“ / Name aufs LCD (1011/1100), zurück nach kl_weiter
+kl_weiter:      MOV  R0, #F_JOB
                 MOV  A, @R0
                 MOV  @R0, #$00
                 JB6  jl_start
@@ -463,8 +497,8 @@ bs_pruef:       MOV  A, @R0
                 MOV  R3, #0
                 CALL vz_adr
                 MOV  R1, #F_NAME
-                MOV  R2, #6
-                CALL fa_f_lies          ; Name 0..5
+                MOV  R2, #16
+                CALL fa_f_lies          ; Name 0..15 (6.40: ganz, fürs LCD; die Anzeige nimmt 0..5)
                 MOV  R0, #VZ_N
                 MOV  A, @R0
                 MOV  R3, #19
